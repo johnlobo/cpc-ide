@@ -11,8 +11,6 @@ npm run build     # Production build to dist/
 npm run preview   # Preview production build
 ```
 
-No test suite is configured.
-
 ## Environment
 
 Firebase config must be provided via environment variables in `.env`:
@@ -43,7 +41,7 @@ Uses `HashRouter` — all URLs begin with `#/`. Routes: `/` → `HomePage` (prot
 
 ### Main editor (`src/pages/HomePage.jsx`)
 
-The entire editor UI lives here (~1100 lines). It owns all state and passes handlers down. Key state:
+The entire editor UI lives here. It owns all state and passes handlers down. Key state:
 
 - **Project level**: `projectId`, `projectName`, `maps[]`
 - **Active map**: `activeMapId`, `mapConfig`, `mapTiles`, `tileset`
@@ -94,7 +92,7 @@ Old schema (pre-restructure) stored map config directly on the project doc with 
 
 Renders the map as a CSS grid of tile-sized cells. Left-drag paints, right-click erases. Flood-fill replaces all contiguous cells with the same tile (BFS). Hover shows a preview overlay of the selected tile or eraser indicator. Scroll wheel zooms. Empty cells render as a checkerboard (CSS background, `image-rendering: pixelated`).
 
-**Zoom levels:** `[0.25, 0.5, 1, 2, 4, 8]` (map editor, in `Toolbar.jsx`).
+**Zoom levels:** `[0.25, 0.5, 1, 2, 4, 8]` (map editor, in `HomePage.jsx`).
 
 ### RightSidebar (`src/components/RightSidebar.jsx`)
 
@@ -126,14 +124,14 @@ Optional mask interleaving (mask byte, sprite byte per column byte) and CPC scan
 
 ### SpriteEditor (`src/components/SpriteEditor.jsx`)
 
-Large self-contained component (~1700 lines). Key internals:
+Large self-contained component. Key internals:
 
 **State & refs:**
 - `sprite` — full sprite document (name, videoMode, width, height, palette, frames)
 - `currentFrame` — active frame index
 - `activeTool` — `'pencil' | 'eraser' | 'picker' | 'select' | 'fill'`
 - `activeInk` — currently selected ink index (1–N)
-- `zoom` — from `SPRITE_ZOOM_LEVELS = [1, 2, 4, 8]`
+- `zoom` — from `SPRITE_ZOOM_LEVELS`
 - `doubleWidth` — stretch pixels 2× horizontally (CPC mode 0 aspect ratio)
 - `selection` — `{x, y, w, h}` in sprite-pixel coords, or `null`
 - `clipboard` — `{w, h, pixels}` for copy/paste
