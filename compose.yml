@@ -1,0 +1,28 @@
+# CPC-IDE en vps1: ~/docker/cpc-ide/compose.yml
+# Desplegado por GitHub Actions (release.yml) a través de ~/bin/deploy-app: compose pull + up -d.
+#
+# Compilar un juego ejecuta `make`, así que quien entra al IDE puede ejecutar comandos dentro del
+# contenedor: sin root, sin permisos extra, sin claves y con límites. Solo para el grupo cpc-ide-users.
+services:
+  cpc-ide:
+    image: ghcr.io/johnlobo/cpc-ide:latest
+    container_name: cpc-ide
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      PORT: "8080"
+      PB_URL: https://cpc-ide.apps.vps1.digitalpartners.es
+      PROJECTS_DIR: /projects
+    volumes:
+      # Proyectos Glasnost de los usuarios (incluir en las copias de seguridad)
+      - ./data/projects:/projects
+    networks: [proxy]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 200
+
+networks:
+  proxy:
+    external: true
