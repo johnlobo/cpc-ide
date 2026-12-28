@@ -1,11 +1,24 @@
 {
   "name": "cpc-ide",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test"
+    "test": "vitest run && npm run test:server",
+    "test:server": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "playwright": "1.65.2",
+    "pocketbase": "^0.29.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^5.3.1",
+    "vitest": "^4.1.11"
   }
 }

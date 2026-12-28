@@ -11,11 +11,37 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60   # la primera vez compila SDCC; luego sale de la caché
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm test
-      - run: docker build -t cpc-ide:ci .
+      - run: npm ci
+      - run: npx vitest run
+      - uses: docker/setup-buildx-action@v4
+      - name: Imagen y pruebas del servidor
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Cargar la imagen
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: cpc-ide:ci
+          cache-from: type=gha
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Crear un juego, cambiar un tile y verlo en el emulador
+        run: npm run test:e2e
+        env:
+          E2E_IMAGE: cpc-ide:ci
+          E2E_SHOTS: capturas
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: capturas
+          path: capturas

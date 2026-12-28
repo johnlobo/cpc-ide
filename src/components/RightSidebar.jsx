@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { CPC_COLORS } from '../services/mapImageImport'
 
 /* ── Minimap ─────────────────────────────────────────────────────────── */
 function MinimapSection({ project, mapTiles, tileset }) {
@@ -82,31 +83,9 @@ function MinimapSection({ project, mapTiles, tileset }) {
 }
 
 /* ── Tileset Panel ───────────────────────────────────────────────────── */
-function TilesetSection({ tileW, tileH, tileset, selectedTile, backgroundTile, onLoadTileset, onAppendBlankTile, onAppendTilesFile, onSelectTile, onSelectBackgroundTile, onEditTile }) {
-  const fileRef     = useRef()
-  const appendFileRef = useRef()
+function TilesetSection({ tileW, tileH, doubleWidth, tileset, selectedTile, backgroundTile, onSelectTile, onSelectBackgroundTile, onEditTile }) {
   const containerRef = useRef()
   const [hover, setHover] = useState(null)  // { col, row }
-
-  const handleFile = (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    if (tileset && !window.confirm('Replace the shared page tileset? Existing map tile references may change.')) { e.target.value = ''; return }
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      const cols = Math.floor(img.naturalWidth  / tileW)
-      const rows = Math.floor(img.naturalHeight / tileH)
-      const canvas = document.createElement('canvas')
-      canvas.width  = img.naturalWidth
-      canvas.height = img.naturalHeight
-      canvas.getContext('2d').drawImage(img, 0, 0)
-      onLoadTileset({ url, img, canvas, cols, rows, tileCount: cols * rows, naturalW: img.naturalWidth, naturalH: img.naturalHeight })
-    }
-    img.src = url
-    // Reset input so same file can be reloaded
-    e.target.value = ''
-  }
 
   const getScale = () => {
     if (!containerRef.current || !tileset) return 1
@@ -167,47 +146,10 @@ function TilesetSection({ tileW, tileH, tileset, selectedTile, backgroundTile, o
         }}>
           TILESET
         </div>
-        <div className="tileset-header-actions">
-          {tileset && <button title="Add an empty tile and edit it manually" onClick={onAppendBlankTile}>+ Tile</button>}
-          {tileset && <button title="Append unique tiles from a PNG" onClick={() => appendFileRef.current?.click()}>+ PNG</button>}
-          <button className={tileset ? 'danger' : ''} onClick={() => fileRef.current.click()}>{tileset ? 'Replace…' : 'Load'}</button>
-        </div>
-        <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />
-        <input ref={appendFileRef} type="file" accept="image/png" style={{ display: 'none' }} onChange={event => { const file = event.target.files?.[0]; if (file) onAppendTilesFile?.(file); event.target.value = '' }} />
       </div>
 
       {!tileset ? (
-        /* Empty state */
-        <div style={{
-          flex: 1, display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          padding: '24px 12px', gap: '16px',
-        }}>
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(4, 20px)',
-            gridTemplateRows: 'repeat(3, 20px)', gap: '2px', opacity: 0.15,
-          }}>
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div key={i} style={{
-                background: i % 3 === 0 ? 'var(--green-dim)' : i % 2 === 0 ? 'var(--amber-dim)' : 'var(--bg2)',
-                border: '1px solid var(--border)',
-              }} />
-            ))}
-          </div>
-          <button
-            onClick={() => fileRef.current.click()}
-            className="btn-ghost"
-            style={{ padding: '8px 16px' }}
-          >
-            Load Image
-          </button>
-          <div style={{
-            fontFamily: "'Roboto', sans-serif", fontSize: '13px',
-            color: 'var(--text-dim)', textAlign: 'center', letterSpacing: '1px', lineHeight: 1.6,
-          }}>
-            PNG, JPG, GIF<br />tiles: {tileW}×{tileH} px
-          </div>
-        </div>
+        <div className="studio-panel-empty">Este mapa no tiene tileset.</div>
       ) : (
         /* Tileset image + selector */
         <div className="map-tileset-scroll" style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px' }}>
@@ -311,7 +253,7 @@ function TilesetSection({ tileW, tileH, tileset, selectedTile, backgroundTile, o
           {/* Tile pixel editor (shown when a tile is selected) */}
           {selectedTile && tileset?.canvas && (
             <TileEditorSection
-              tileW={tileW} tileH={tileH}
+              tileW={tileW} tileH={tileH} doubleWidth={doubleWidth}
               tileset={tileset} selectedTile={selectedTile}
               onEditTile={onEditTile}
             />
@@ -534,22 +476,11 @@ function EntityPropertiesPanel({ entity, onUpdateProperty, onDelete }) {
 
 /* ── Tile Pixel Editor ───────────────────────────────────────────────── */
 // Amstrad CPC 27-color hardware palette (3×3×3 RGB cube: 0x00, 0x80, 0xFF per channel)
-const SWATCHES = [
-  '#000000','#000080','#0000ff',
-  '#800000','#800080','#8000ff',
-  '#ff0000','#ff0080','#ff00ff',
-  '#008000','#008080','#0080ff',
-  '#808000','#808080','#8080ff',
-  '#ff8000','#ff8080','#ff80ff',
-  '#00ff00','#00ff80','#00ffff',
-  '#80ff00','#80ff80','#80ffff',
-  '#ffff00','#ffff80','#ffffff',
-]
 
-function TileEditorSection({ tileW, tileH, tileset, selectedTile, onEditTile }) {
+function TileEditorSection({ tileW, tileH, doubleWidth, tileset, selectedTile, onEditTile }) {
   const canvasRef  = useRef()
   const isPainting = useRef(false)
-  const [color, setColor] = useState('#000000')
+  const [color, setColor] = useState(CPC_COLORS[tileset.palette[1]])
   const [tool,  setTool]  = useState('pen')  // 'pen' | 'eyedropper'
 
   const ZOOM = Math.max(2, Math.floor(180 / Math.max(tileW, tileH)))
@@ -638,7 +569,7 @@ function TileEditorSection({ tileW, tileH, tileset, selectedTile, onEditTile }) 
           ref={canvasRef}
           width={CW} height={CH}
           style={{
-            display: 'block', width: CW, height: CH,
+            display: 'block', width: CW, height: doubleWidth ? CH / 2 : CH,
             imageRendering: 'pixelated',
             border: '1px solid var(--green-dim)',
             cursor: tool === 'eyedropper' ? 'cell' : 'crosshair',
@@ -675,34 +606,21 @@ function TileEditorSection({ tileW, tileH, tileset, selectedTile, onEditTile }) 
       </div>
 
       {/* Color swatches */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: '2px', marginBottom: '8px' }}>
-        {SWATCHES.map(c => (
-          <div
-            key={c}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: '2px', marginBottom: '8px' }}>
+        {tileset.palette.map((cpc, ink) => [CPC_COLORS[cpc], ink]).map(([c, ink]) => (
+          <button
+            key={ink}
+            title={`Tinta ${ink}`}
             onClick={() => { setColor(c); setTool('pen') }}
             style={{
               paddingBottom: '100%', background: c, boxSizing: 'border-box',
               cursor: 'pointer',
-              border: color.toLowerCase() === c ? '2px solid var(--green)' : '1px solid var(--border)',
+              border: color.toLowerCase() === c.toLowerCase() ? '2px solid var(--green)' : '1px solid var(--border)',
             }}
           />
         ))}
       </div>
 
-      {/* Color input */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-        <span style={{ fontFamily: "'Roboto', sans-serif", fontSize: '13px', color: 'var(--text-dim)', letterSpacing: '1px' }}>
-          COLOR
-        </span>
-        <input
-          type="color" value={color}
-          onChange={e => { setColor(e.target.value); setTool('pen') }}
-          style={{ width: '28px', height: '20px', border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', padding: '1px' }}
-        />
-        <span style={{ fontFamily: "'Roboto', sans-serif", fontSize: '13px', color: 'var(--green)', letterSpacing: '1px' }}>
-          {color.toUpperCase()}
-        </span>
-      </div>
     </div>
   )
 }
@@ -710,7 +628,7 @@ function TileEditorSection({ tileW, tileH, tileset, selectedTile, onEditTile }) 
 import { ENTITY_TYPES, ENTITY_DEFAULT_PROPERTIES, ENTITY_BEHAVIORS, ENTITY_EVENTS } from '../services/entityTypes'
 
 /* ── Right Sidebar ───────────────────────────────────────────────────── */
-export default function RightSidebar({ project, mapTiles, tileset, selectedTile, backgroundTile, onLoadTileset, onAppendBlankTile, onAppendTilesFile, onSelectTile, onSelectBackgroundTile, onEditTile, connections, entryPositions, spawns, entities, roomId, maps, selectedEntityId, selectedEntity, onUpdateEntityProperty, onDeleteSelectedEntity, onConnectionTargetChange, maxEntities, view = 'assets', embedded = false }) {
+export default function RightSidebar({ project, mapTiles, tileset, selectedTile, backgroundTile, onSelectTile, onSelectBackgroundTile, onEditTile, connections, entryPositions, spawns, entities, roomId, maps, selectedEntityId, selectedEntity, onUpdateEntityProperty, onDeleteSelectedEntity, onConnectionTargetChange, maxEntities, view = 'assets', embedded = false }) {
   return (
     <aside className={embedded ? 'studio-embedded-sidebar' : ''} style={{
       width: embedded ? '100%' : '220px',
@@ -729,13 +647,11 @@ export default function RightSidebar({ project, mapTiles, tileset, selectedTile,
         <TilesetSection
           tileW={project.tileW}
           tileH={project.tileH}
+          doubleWidth={project.doubleWidth}
           tileset={tileset}
           selectedTile={selectedTile}
           backgroundTile={backgroundTile}
           onSelectBackgroundTile={onSelectBackgroundTile}
-          onLoadTileset={onLoadTileset}
-          onAppendBlankTile={onAppendBlankTile}
-          onAppendTilesFile={onAppendTilesFile}
           onSelectTile={onSelectTile}
           onEditTile={onEditTile}
         />

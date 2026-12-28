@@ -1528,7 +1528,7 @@ function ScaleSelectionModal({ selection, onApply, onCancel }) {
 
 // ── SpriteEditor ──────────────────────────────────────────────────────────────
 
-export default function SpriteEditor({ userId, projectId, spriteId, activeEditor = true, sharedClipboard, setSharedClipboard, sharedLayerClipboard, setSharedLayerClipboard, setSaveStatus, onDeleted, onMetadataChange }) {
+export default function SpriteEditor({ projectId, spriteId, activeEditor = true, sharedClipboard, setSharedClipboard, sharedLayerClipboard, setSharedLayerClipboard, onSave }) {
   const [sprite,       setSprite]       = useState(null)
   const [loading,      setLoading]      = useState(true)
   const [currentFrame, setCurrentFrame] = useState(0)
@@ -1538,7 +1538,7 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
   const [activeInk,    setActiveInk]    = useState(1)
   const [bgInk,        setBgInk]        = useState(0)
   const [replaceInkTarget, setReplaceInkTarget] = useState(0)
-  const [doubleWidth,  setDoubleWidth]  = useState(false)
+  const [doubleWidth,  setDoubleWidth]  = useState(true)
   const [zoom,         setZoom]         = useState(2)
   const [playFps,      setPlayFps]      = useState(6)
   const [isPlaying,    setIsPlaying]    = useState(false)
@@ -1657,7 +1657,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
     setTextCursor({ x, y })
   }, [])
 
-  const saveTimer   = useRef(null)
   const spriteRef   = useRef(null)
   const historyRef  = useRef([])
   const redoRef     = useRef([])
@@ -1688,9 +1687,11 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
     if (!spriteId) return
     setLoading(true)
     setCurrentFrame(0)
-    loadSprite(userId, projectId, spriteId)
+    loadSprite(projectId, spriteId)
       .then(data => {
         setSprite(data)
+        setGridCellW(data.tileW)
+        setGridCellH(data.tileH)
         setLoading(false)
         historyRef.current = []
         redoRef.current = []
@@ -1701,7 +1702,7 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
         console.error('Failed to load sprite:', err)
         setLoading(false)
       })
-  }, [spriteId, userId, projectId])
+  }, [spriteId, projectId])
 
   // Load font
   useEffect(() => {
@@ -1711,31 +1712,9 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
   }, [])
 
   // Auto-save
-  const scheduleAutoSave = useCallback((updatedSprite) => {
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(async () => {
-      setSaveStatus('saving')
-      try {
-        await saveSprite(userId, projectId, spriteId, {
-          name:      updatedSprite.name,
-          videoMode: updatedSprite.videoMode,
-          width:     updatedSprite.width,
-          height:    updatedSprite.height,
-          palette:   updatedSprite.palette,
-          frames:    updatedSprite.frames,
-          schemaVersion: updatedSprite.schemaVersion,
-          layers: updatedSprite.layers,
-          activeLayerId: updatedSprite.activeLayerId,
-        })
-        setSaveStatus('saved')
-        setTimeout(() => setSaveStatus(null), 2000)
-      } catch (err) {
-        console.error('Failed to save sprite:', err)
-        setSaveStatus('error')
-        setTimeout(() => setSaveStatus(null), 4000)
-      }
-    }, 1500)
-  }, [userId, projectId, spriteId, setSaveStatus])
+  const scheduleAutoSave = useCallback(updatedSprite => {
+    onSave(`sprite:${spriteId}`, () => saveSprite(projectId, spriteId, updatedSprite), 1500)
+  }, [projectId, spriteId, onSave])
 
   const updateSprite = useCallback((updaterFn) => {
     setSprite(prev => {
@@ -1951,10 +1930,9 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
     if (redoRef.current.length > 50) redoRef.current.shift()
     setSprite(prev)
     scheduleAutoSave(prev)
-    onMetadataChange?.({ name: prev.name, width: prev.width, height: prev.height })
     setCanUndo(historyRef.current.length > 0)
     setCanRedo(true)
-  }, [scheduleAutoSave, onMetadataChange])
+  }, [scheduleAutoSave])
 
   const handleRedo = useCallback(() => {
     const next = redoRef.current.pop()
@@ -1963,10 +1941,9 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
     if (historyRef.current.length > 50) historyRef.current.shift()
     setSprite(next)
     scheduleAutoSave(next)
-    onMetadataChange?.({ name: next.name, width: next.width, height: next.height })
     setCanUndo(true)
     setCanRedo(redoRef.current.length > 0)
-  }, [scheduleAutoSave, onMetadataChange])
+  }, [scheduleAutoSave])
 
   const handleUndoRef = useRef(null)
   const handleRedoRef = useRef(null)
@@ -2210,8 +2187,7 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
     setSelection(null)
     setIsPasting(false)
     updateSprite(prev => cropEditorSprite(prev, selection))
-    onMetadataChange?.({ width: bounds.w, height: bounds.h })
-  }, [selection, onMetadataChange, pushHistory, updateSprite])
+  }, [selection, pushHistory, updateSprite])
 
   const scaleSelection = useCallback((newW, newH) => {
     if (!selection || !sprite || activeLayerLocked) return
@@ -2576,9 +2552,8 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
       })
       return { ...next, width: newW, height: newH, frames }
     })
-    onMetadataChange?.({ name: name.trim() || sprite?.name, width: newW, height: newH })
     setCurrentFrame(f => 0)
-  }, [sprite?.name, onMetadataChange, updateSprite, pushHistory])
+  }, [sprite?.name, updateSprite, pushHistory])
 
   // ── PNG export ──────────────────────────────────────────────────────────────
 
@@ -2882,13 +2857,11 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
               <button onClick={() => { setToolbarMenu(null); exportPNG('visible') }}>Export visible frame PNG</button>
               <button onClick={() => { setToolbarMenu(null); exportPNG('active') }}>Export active layer PNG</button>
               <div />
-              <button onClick={() => { setToolbarMenu(null); importSheetRef.current?.click() }}>Import spritesheet…</button>
               <button onClick={() => { setToolbarMenu(null); exportSpriteSheet('horizontal', 'visible') }}>Export visible spritesheet →</button>
               <button onClick={() => { setToolbarMenu(null); exportSpriteSheet('vertical', 'visible') }}>Export visible spritesheet ↓</button>
               <button onClick={() => { setToolbarMenu(null); exportSpriteSheet('horizontal', 'active') }}>Export active layer sheet →</button>
               <button onClick={() => { setToolbarMenu(null); exportSpriteSheet('vertical', 'active') }}>Export active layer sheet ↓</button>
               <div />
-              <button onClick={() => { setToolbarMenu(null); importPaletteRef.current?.click() }}>Import palette…</button>
               <button onClick={() => { setToolbarMenu(null); exportPalette() }}>Export palette</button>
               <div />
               <button onClick={() => { setToolbarMenu(null); setShowExport(true) }}>Export CPC data…</button>
@@ -2936,7 +2909,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
           <button className="sprite-toolbar-menu-btn compact" title="More options" onClick={() => setToolbarMenu(m => m === 'more' ? null : 'more')}>•••</button>
           {toolbarMenu === 'more' && (
             <div className="sprite-toolbar-dropdown align-right">
-              <button onClick={() => { setToolbarMenu(null); setShowProperties(true) }}>Sprite properties…</button>
               <button onClick={() => { setToolbarMenu(null); setShowSettings(true) }}>View settings…</button>
             </div>
           )}
@@ -3010,7 +2982,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
               { id: 'rotate-left', label: 'Rotate left', run: () => rotateSelection(false), disabled: activeLayerLocked || Boolean(selection.mask) || selection.x + selection.h > width || selection.y + selection.w > height },
               { id: 'rotate-right', label: 'Rotate right', run: () => rotateSelection(true), disabled: activeLayerLocked || Boolean(selection.mask) || selection.x + selection.h > width || selection.y + selection.w > height },
               { id: 'scale', label: 'Scale…', run: () => setShowScaleSelection(true), disabled: activeLayerLocked || Boolean(selection.mask) },
-              { id: 'crop', label: `Crop to ${cropBounds?.w ?? selection.w}×${cropBounds?.h ?? selection.h}…`, run: handleCropSelection, disabled: !canCropSelection },
             ]} />
           </>
         ) : activeTool === 'select' ? (
@@ -3250,11 +3221,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
             </div>
 
             <div style={{ display: 'flex', gap: '4px', marginTop: '7px' }}>
-              <button className="btn-ghost" title="Move ink slot left without changing the image" disabled={activeInk <= 0} onClick={() => swapInkSlots(activeInk, activeInk - 1)} style={{ flex: 1, padding: '5px 3px', fontSize: '9px' }}>← Slot</button>
-              <button className="btn-ghost" title="Move ink slot right without changing the image" disabled={activeInk >= inkCount - 1} onClick={() => swapInkSlots(activeInk, activeInk + 1)} style={{ flex: 1, padding: '5px 3px', fontSize: '9px' }}>Slot →</button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '4px', marginTop: '7px' }}>
               <select className="pixel-input" aria-label="Replacement ink" value={replaceInkTarget} onChange={e => setReplaceInkTarget(Number(e.target.value))} style={{ width: '62px', padding: '4px', fontSize: '10px' }}>
                 {Array.from({ length: inkCount }, (_, ink) => <option key={ink} value={ink}>INK {ink}</option>)}
               </select>
@@ -3278,34 +3244,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
             </div>
           )}
 
-          <div style={dividerStyle} />
-
-          {/* CPC Palette */}
-          <div>
-            <div style={{ fontFamily: "'Press Start 2P', monospace", fontSize: '5px', color: 'var(--text-dim)', letterSpacing: '1px', marginBottom: '8px' }}>
-              CPC PALETTE → INK {activeInk}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: '1px' }}>
-              {CPC_COLORS.map((hex, cpcIdx) => {
-                const isCurrentInkColor = palette[activeInk] === cpcIdx
-                return (
-                  <div
-                    key={cpcIdx}
-                    title={`CPC ${cpcIdx}: ${hex}`}
-                    onClick={() => assignPaletteColor(activeInk, cpcIdx)}
-                    style={{
-                      width: '100%', aspectRatio: '1',
-                      background: hex, cursor: 'pointer',
-                      border: isCurrentInkColor ? '2px solid var(--green)' : '1px solid transparent',
-                      boxSizing: 'border-box',
-                      transition: 'border-color 0.1s',
-                    }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-
         </div>
       </div>
 
@@ -3323,11 +3261,6 @@ export default function SpriteEditor({ userId, projectId, spriteId, activeEditor
             <div className="sprite-timeline-divider" />
             <button className={onionPrevious ? 'onion-prev active' : 'onion-prev'} title="Show previous frame onion skin" onClick={() => setOnionPrevious(v => !v)}>−1</button>
             <button className={onionNext ? 'onion-next active' : 'onion-next'} title="Show next frame onion skin" onClick={() => setOnionNext(v => !v)}>+1</button>
-          </div>
-          <div className="sprite-layer-timeline-actions">
-            <button title="Duplicate current frame" onClick={addFrame}>⧉ Frame</button>
-            <button title="Add blank frame" onClick={addBlankFrame}>+ Blank</button>
-            <button className="danger" title="Delete current frame" disabled={frames.length <= 1} onClick={() => deleteFrame(currentFrame)}>Delete frame</button>
           </div>
         </div>
 

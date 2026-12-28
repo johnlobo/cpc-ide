@@ -1,16 +1,8 @@
-import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
-import App from './App'
+import HomePage from './pages/HomePage'
 import './styles/global.css'
+import './styles/ide.css'
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <HashRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </HashRouter>
-  </StrictMode>
-)
+// Sin StrictMode: en desarrollo repetiría el canje del código de login, que solo vale una vez.
+createRoot(document.getElementById('root')).render(<AuthProvider><HomePage /></AuthProvider>)

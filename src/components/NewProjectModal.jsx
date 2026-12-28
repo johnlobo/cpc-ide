@@ -1,79 +1,38 @@
 import { useState } from 'react'
-import { MODEL01_PROFILE_ID, GENERIC_PROFILE_ID } from '../model01Profile'
+import PixelHeading from './PixelHeading'
 
-export default function NewProjectModal({ onConfirm, onCancel }) {
-  const [name, setName] = useState('')
-  const [profileId, setProfileId] = useState(MODEL01_PROFILE_ID)
+export default function NewProjectModal({ busy, error, onConfirm, onCancel }) {
+  const [folder, setFolder] = useState('')
+  const [title, setTitle] = useState('')
+  const [template, setTemplate] = useState('ecs-welcome')
+  const valid = /^[a-z][a-z0-9]{0,23}$/.test(folder)
+
+  const submit = event => {
+    event.preventDefault()
+    if (valid && !busy) onConfirm({ folder, title: title.trim() || folder.toUpperCase(), template })
+  }
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0,
-      background: 'rgba(52,71,103,0.25)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      zIndex: 100,
-    }}>
-      <div className="pixel-panel fade-up" style={{ width: '100%', maxWidth: '380px', padding: '36px 32px', position: 'relative' }}>
-
-        <button
-          onClick={onCancel}
-          style={{
-            position: 'absolute', top: '16px', right: '16px',
-            width: '28px', height: '28px', background: 'transparent',
-            border: '1px solid var(--border)', borderRadius: '6px',
-            color: 'var(--text-dim)', cursor: 'pointer',
-            fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'border-color 0.15s, color 0.15s',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--red)'; e.currentTarget.style.color = 'var(--red)' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--text-dim)' }}
-        >✕</button>
-
-        <div style={{ marginBottom: '28px' }}>
-          <div style={{ fontFamily: "'Press Start 2P', monospace", fontSize: '11px', background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', letterSpacing: '1px' }}>
-            NEW PROJECT
-          </div>
-          <div style={{ width: '36px', height: '3px', background: 'var(--accent-gradient)', borderRadius: '2px', marginTop: '12px' }} />
+    <div className="ide-overlay">
+      <form className="pixel-panel ide-dialog" onSubmit={submit}>
+        <PixelHeading>NUEVO PROYECTO</PixelHeading>
+        <label className="pixel-label" htmlFor="new-folder">Nombre</label>
+        <input id="new-folder" className="pixel-input" autoFocus maxLength={24} value={folder} placeholder="mijuego"
+          onChange={e => setFolder(e.target.value.toLowerCase())} />
+        <small>Minúsculas y números, empezando por letra. No se puede cambiar después.</small>
+        <label className="pixel-label" htmlFor="new-title">Título en pantalla</label>
+        <input id="new-title" className="pixel-input" maxLength={40} value={title} placeholder="MI JUEGO" onChange={e => setTitle(e.target.value)} />
+        <label className="pixel-label" htmlFor="new-template">Plantilla</label>
+        <select id="new-template" className="pixel-input" value={template} onChange={e => setTemplate(e.target.value)}>
+          <option value="ecs-welcome">Juego de ejemplo (sprites y mapa)</option>
+          <option value="minimal">Mínima (solo código, sin gráficos)</option>
+        </select>
+        {error && <div className="msg-error" role="alert">{error}</div>}
+        <div className="ide-actions">
+          <button className="btn-pixel" disabled={!valid || busy}>{busy ? 'Creando…' : 'Crear'}</button>
+          <button type="button" className="btn-ghost" disabled={busy} onClick={onCancel}>Cancelar</button>
         </div>
-
-        <div style={{ marginBottom: '28px' }}>
-          <label className="pixel-label">Project Name</label>
-          <input
-            className="pixel-input"
-            type="text"
-            maxLength={64}
-            placeholder="Untitled"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') onConfirm({ name: name.trim() || 'Untitled', profileId }) }}
-            autoFocus
-            style={{ width: '100%' }}
-          />
-          <div style={{ fontFamily: "'Roboto', sans-serif", fontSize: '13px', fontWeight: 300, color: 'var(--text-dim)', marginTop: '8px' }}>
-            Maps and sprites are added after creation.
-          </div>
-        </div>
-
-        <div style={{ marginBottom: '28px' }}>
-          <label className="pixel-label">Project Profile</label>
-          <select className="pixel-input" value={profileId} onChange={e => setProfileId(e.target.value)} style={{ width: '100%' }}>
-            <option value={MODEL01_PROFILE_ID}>Model01 CPC (recommended)</option>
-            <option value={GENERIC_PROFILE_ID}>Generic</option>
-          </select>
-          <div style={{ fontFamily: "'Roboto', sans-serif", fontSize: '12px', color: 'var(--text-dim)', marginTop: '8px' }}>
-            Model01 fixes maps at 16×20 tiles, 8×8 px, with up to 48 tile IDs.
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn-pixel" onClick={() => onConfirm({ name: name.trim() || 'Untitled', profileId })} style={{ flex: 1 }}>
-            Create
-          </button>
-          <button className="btn-ghost" onClick={onCancel} style={{ flex: 1 }}>
-            Cancel
-          </button>
-        </div>
-      </div>
+      </form>
     </div>
   )
 }

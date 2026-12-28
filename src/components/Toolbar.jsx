@@ -203,10 +203,7 @@ const TOOLS = [
   { id: 'stamp',  label: 'STAMP',  shortcut: 'S', Icon: IconStamp  },
   { id: 'fill',   label: 'FILL',   shortcut: 'F', Icon: IconFill   },
   { id: 'eraser', label: 'ERASE',  shortcut: 'E', Icon: IconEraser },
-  { id: 'conn',   label: 'LINK',   shortcut: 'L', Icon: IconConnection },
-  { id: 'spawn',  label: 'SPAWN',  shortcut: 'P', Icon: IconSpawn },
   { id: 'select', label: 'SELECT', shortcut: 'V', Icon: IconSelect },
-  { id: 'entity', label: 'ENTITY', shortcut: 'A', Icon: IconEntity },
 ]
 
 function TilePaintSlot({ label, tile, tileset, tileW = 8, tileH = 8 }) {
@@ -506,21 +503,23 @@ export default function Toolbar({ activeTool, onSelectTool, zoom, onZoomIn, onZo
         onClick={onToggleTileIds}
       />
 
-      <button
-        title="Rescan and compact the page tileset"
-        disabled={!canRescanTileset}
-        onClick={onRescanTileset}
-        style={{
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          gap: '3px', width: '42px', height: '42px', flexShrink: 0,
-          background: 'transparent', border: '1px solid var(--border)', borderRadius: '8px',
-          color: canRescanTileset ? 'var(--text-dim)' : 'var(--border)',
-          cursor: canRescanTileset ? 'pointer' : 'default', opacity: canRescanTileset ? 1 : 0.35,
-        }}
-      >
-        <IconRescan />
-        <span style={{ fontFamily: "'Roboto', sans-serif", fontSize: '10px', fontWeight: 700, letterSpacing: '0.5px', lineHeight: 1 }}>SCAN</span>
-      </button>
+      {onRescanTileset && (
+        <button
+          title="Rescan and compact the page tileset"
+          disabled={!canRescanTileset}
+          onClick={onRescanTileset}
+          style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            gap: '3px', width: '42px', height: '42px', flexShrink: 0,
+            background: 'transparent', border: '1px solid var(--border)', borderRadius: '8px',
+            color: canRescanTileset ? 'var(--text-dim)' : 'var(--border)',
+            cursor: canRescanTileset ? 'pointer' : 'default', opacity: canRescanTileset ? 1 : 0.35,
+          }}
+        >
+          <IconRescan />
+          <span style={{ fontFamily: "'Roboto', sans-serif", fontSize: '10px', fontWeight: 700, letterSpacing: '0.5px', lineHeight: 1 }}>SCAN</span>
+        </button>
+      )}
 
       <Divider />
 

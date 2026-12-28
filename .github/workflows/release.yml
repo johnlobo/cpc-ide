@@ -12,7 +12,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -22,13 +22,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - uses: docker/setup-buildx-action@v4
+
       - name: Construir y publicar la imagen
-        run: |
-          IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          TAG=${{ github.event.release.tag_name }}
-          docker build --label org.opencontainers.image.version=$TAG -t $IMAGE:$TAG -t $IMAGE:latest .
-          docker push $IMAGE:$TAG
-          docker push $IMAGE:latest
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          labels: org.opencontainers.image.version=${{ github.event.release.tag_name }}
+          tags: |
+            ghcr.io/johnlobo/cpc-ide:${{ github.event.release.tag_name }}
+            ghcr.io/johnlobo/cpc-ide:latest
+          cache-from: type=gha   # la que deja la CI de main
 
       # La clave del servidor tiene un comando forzado (deploy-app cpc-ide):
       # el script de aquí se ignora; el servidor siempre hace lo mismo.
