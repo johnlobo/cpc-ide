@@ -1,5 +1,6 @@
 # 1) GlasnostFWK con su toolchain. SDCC se compila desde el código fuente: tarda, pero la capa se cachea
 #    y solo se repite al cambiar GLASNOST_REV. Ubuntu 24.04 como la CI de GlasnostFWK: SDCC necesita Boost >= 1.79.
+#    `install-toolchain` no compila img2cpc, que hace falta para convertir los PNG.
 FROM ubuntu:24.04 AS glasnost
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bison build-essential ca-certificates flex git libboost-dev python3 zlib1g-dev
@@ -9,6 +10,7 @@ RUN git init -q . && git fetch -q --depth=1 https://github.com/johnlobo/Glasnost
  && git checkout -q FETCH_HEAD && rm -rf .git \
  && bin/glasnost install-toolchain \
  && cd .toolchain/cpctelera-next/* \
+ && make -C cpctelera/tools/img2cpc \
  && rm -rf .git examples cpctelera/docs cpctelera/tools/sdcc-4.5.0/obj cpctelera/tools/sdcc-4.5.0/src cpctelera/tools/android
 
 # 2) Emulador BluePixel (web ya compilada, con sus ROMs)

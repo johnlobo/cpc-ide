@@ -126,7 +126,8 @@ test('guardar el mapa solo cambia las celdas editadas', async () => {
 test('un tile cambiado llega al juego compilado, y solo ese', async () => {
   const image = await get(`projects/juego/${TILES}`);
   const blocks = async () => (await readFile(path('assets/generated/assets.s'), 'utf8')).split(/^(?=game_\w+::)/m);
-  assert.equal((await stream('POST', 'projects/juego/build')).code, 0);
+  const first = await stream('POST', 'projects/juego/build');
+  assert.equal(first.code, 0, first.log);
   const old = await blocks();
 
   image.pixels[8 * 16 + 8] = 9;   // primer píxel del tile 3, game_tile_platform
