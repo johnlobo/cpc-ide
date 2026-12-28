@@ -10,6 +10,7 @@ import { FOLDER, createProjects } from './projects.js';
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
 const NEW_FOLDER = /^[a-z][a-z0-9]{0,23}$/;   // sin `_`: AMSDOS no lo admite en RUN" ("Bad command")
 const TEMPLATES = ['ecs-welcome', 'minimal'];

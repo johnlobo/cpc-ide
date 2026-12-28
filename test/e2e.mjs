@@ -27,6 +27,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 
 try {
   await page.goto(app.url);
+  await installable();
   await page.getByRole('button', { name: 'Entrar' }).click();
 
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
@@ -104,6 +105,19 @@ async function play(name) {
   await until('el juego no arranca en el emulador', async () => await count(ORANGE) > 1000);
   await shot(name);
   return { cyan: await count(CYAN) };
+}
+
+/** El navegador acepta la app como instalable, y pide el manifiesto con la sesión (Authelia lo exige). */
+async function installable() {
+  const cdp = await page.context().newCDPSession(page);
+  const { url, errors: problems } = await cdp.send('Page.getAppManifest');
+  assert.match(url, /manifest\.webmanifest$/);
+  assert.deepEqual(problems, []);
+  // Las ventanas de Playwright son de incógnito, donde Chromium no instala nada.
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito'), []);
+  assert.equal(await page.locator('link[rel=manifest]').getAttribute('crossorigin'), 'use-credentials');
+  await cdp.detach();
 }
 
 /** En un móvil: pintar con un dedo en el mapa y en el editor de sprites; con dos, solo se desplaza. */
