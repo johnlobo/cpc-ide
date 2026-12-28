@@ -1,0 +1,52 @@
+name: Deploy React App
+
+on:
+  push:
+    branches:
+      - main  # Revisa si tu rama es 'main' o 'master'
+
+# Añadimos esto para silenciar el aviso de Node 20 y usar la 24
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Descargar código
+        uses: actions/checkout@v4
+
+      - name: 2. Instalar Node 24 y dependencias
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24 # Actualizamos a la versión recomendada
+          cache: 'npm'
+
+      - name: 3. Instalar dependencias
+        run: npm ci
+
+      - name: 4. Ejecutar pruebas
+        run: npm test
+
+      - name: 5. Construir aplicación (Build)
+        run: npm run build
+        env:
+          # Inyecta aquí TODAS las variables que necesite tu Firebase
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET : ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID : ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID : ${{ secrets.VITE_FIREBASE_APP_ID }}
+
+      - name: 6. Enviar a VPS mediante SCP
+        uses: appleboy/scp-action@master
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          source: "dist/*"
+          target: "/home/ubuntu/docker/projects/mi-app-react/"
+          strip_components: 1
+          overwrite: true # Forzamos que sobrescriba lo anterior
