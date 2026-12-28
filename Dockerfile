@@ -1,6 +1,6 @@
 # 1) GlasnostFWK con su toolchain. SDCC se compila desde el código fuente: tarda, pero la capa se cachea
-#    y solo se repite al cambiar GLASNOST_REV.
-FROM node:24-bookworm-slim AS glasnost
+#    y solo se repite al cambiar GLASNOST_REV. Ubuntu 24.04 como la CI de GlasnostFWK: SDCC necesita Boost >= 1.79.
+FROM ubuntu:24.04 AS glasnost
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bison build-essential ca-certificates flex git libboost-dev python3 zlib1g-dev
 ARG GLASNOST_REV=5846e81b8f09e0f00b27ddc5152b2926a7d25e71
@@ -19,15 +19,15 @@ RUN git init -q . && git fetch -q --depth=1 https://github.com/johnlobo/BluePixe
  && git checkout -q FETCH_HEAD
 
 # 3) Web del IDE
-FROM node:24-bookworm-slim AS web
+FROM node:24-trixie-slim AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# 4) Servicio: el servidor no tiene dependencias de npm
-FROM node:24-bookworm-slim AS app
+# 4) Servicio: el servidor no tiene dependencias de npm. La glibc de trixie es más nueva que la de la etapa 1
+FROM node:24-trixie-slim AS app
 RUN apt-get update && apt-get install -y --no-install-recommends git libstdc++6 make python3 zlib1g \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=glasnost /opt/glasnost /opt/glasnost
