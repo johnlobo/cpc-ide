@@ -1,0 +1,97 @@
+[
+  {
+    "id": "pbc_projects",
+    "name": "projects",
+    "type": "base",
+    "listRule": "owner = @request.auth.id",
+    "viewRule": "owner = @request.auth.id",
+    "createRule": "@request.auth.id != \"\" && @request.body.owner = @request.auth.id",
+    "updateRule": "owner = @request.auth.id && (@request.body.owner:isset = false || @request.body.owner = @request.auth.id) && @request.body.folder:isset = false",
+    "deleteRule": "owner = @request.auth.id",
+    "fields": [
+      {
+        "id": "f_projects_owner",
+        "name": "owner",
+        "type": "relation",
+        "collectionId": "_pb_users_auth_",
+        "required": true,
+        "maxSelect": 1,
+        "cascadeDelete": true
+      },
+      {
+        "id": "f_projects_folder",
+        "name": "folder",
+        "type": "text",
+        "required": true,
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      {
+        "id": "f_projects_title",
+        "name": "title",
+        "type": "text",
+        "max": 40
+      },
+      {
+        "id": "f_projects_template",
+        "name": "template",
+        "type": "select",
+        "maxSelect": 1,
+        "values": ["ecs-welcome", "minimal"]
+      },
+      {
+        "id": "f_projects_created",
+        "name": "created",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": false
+      },
+      {
+        "id": "f_projects_updated",
+        "name": "updated",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX idx_projects_folder ON projects (folder)"
+    ]
+  },
+  {
+    "id": "pbc_preferences",
+    "name": "preferences",
+    "type": "base",
+    "listRule": "owner = @request.auth.id",
+    "viewRule": "owner = @request.auth.id",
+    "createRule": "@request.auth.id != \"\" && @request.body.owner = @request.auth.id",
+    "updateRule": "owner = @request.auth.id && (@request.body.owner:isset = false || @request.body.owner = @request.auth.id)",
+    "deleteRule": "owner = @request.auth.id",
+    "fields": [
+      {
+        "id": "f_preferences_owner",
+        "name": "owner",
+        "type": "relation",
+        "collectionId": "_pb_users_auth_",
+        "required": true,
+        "maxSelect": 1,
+        "cascadeDelete": true
+      },
+      {
+        "id": "f_preferences_data",
+        "name": "data",
+        "type": "json",
+        "maxSize": 100000
+      },
+      {
+        "id": "f_preferences_updated",
+        "name": "updated",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX idx_preferences_owner ON preferences (owner)"
+    ]
+  }
+]

@@ -1,0 +1,43 @@
+/* Lo propio de CPC-IDE; el resto viene de webtile (global.css). */
+.ide-topbar { position: relative; z-index: 100; display: flex; align-items: center; height: 48px; flex-shrink: 0; gap: 12px; padding-right: 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.ide-logo { padding: 0 4px 0 20px; font-family: 'Press Start 2P', monospace; font-size: 11px; letter-spacing: 2px; color: var(--accent); }
+.ide-version, .ide-user { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.ide-play { white-space: nowrap; }
+.ide-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
+.ide-status .error { color: var(--red); }
+
+.ide-center { flex: 1; min-height: 100%; display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; padding: 24px; }
+#root > .ide-center { min-height: 100vh; }
+.ide-overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(52, 71, 103, 0.35); }
+.ide-dialog { width: 100%; max-width: 420px; max-height: 85vh; padding: 32px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.ide-dialog p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; color: var(--text-dim); }
+.ide-dialog small { font-size: 12px; color: var(--text-dim); }
+.ide-dialog .pixel-label { margin: 8px 0 0; }
+.ide-dialog .pixel-input { width: 100%; }
+.ide-actions { display: flex; gap: 12px; margin-top: 16px; }
+.ide-actions > * { flex: 1; }
+.ide-list { display: flex; flex-direction: column; gap: 8px; }
+.ide-list button { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left; background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--text); font: inherit; }
+.ide-list button:hover, .ide-list button:focus-visible { border-color: var(--accent); }
+.ide-list span { font-size: 12px; color: var(--text-dim); }
+
+.ide-properties { display: flex; flex-direction: column; gap: 10px; padding: 16px; font-size: 13px; }
+.ide-properties .pixel-input { width: 100%; }
+.ide-properties p { margin: 0; color: var(--text-dim); }
+.ide-properties dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0; }
+.ide-properties dt { color: var(--text-dim); }
+.ide-properties dd { margin: 0; overflow-wrap: anywhere; }
+.ide-check { display: flex; align-items: center; gap: 8px; }
+
+.ide-run, .ide-code { display: flex; flex-direction: column; background: var(--panel); position: relative; z-index: 1; }
+.ide-run { flex: 0 0 min(720px, 50vw); border-left: 1px solid var(--border); }
+.ide-code { flex: 1; min-height: 0; }
+.ide-run header, .ide-code header { display: flex; align-items: center; gap: 8px; height: 40px; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.ide-run header span, .ide-code header span { flex: 1; color: var(--text-dim); }
+.ide-run header button, .ide-code header button { padding: 5px 10px; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; cursor: pointer; }
+.ide-run header button.active { border-color: var(--accent); color: var(--accent); }
+.ide-run header button:disabled { opacity: 0.4; cursor: default; }
+.ide-run iframe { flex: 1; width: 100%; border: 0; background: #000; }
+.ide-run iframe[hidden] { display: none; }
+.ide-run pre, .ide-code pre { flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; font: 12px/1.5 'Roboto Mono', ui-monospace, monospace; color: var(--text); }
+.ide-run pre { white-space: pre-wrap; overflow-wrap: anywhere; }
