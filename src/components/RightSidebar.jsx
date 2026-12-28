@@ -572,17 +572,19 @@ function TileEditorSection({ tileW, tileH, doubleWidth, tileset, selectedTile, o
             display: 'block', width: CW, height: doubleWidth ? CH / 2 : CH,
             imageRendering: 'pixelated',
             border: '1px solid var(--green-dim)',
-            cursor: tool === 'eyedropper' ? 'cell' : 'crosshair',
+            cursor: tool === 'eyedropper' ? 'cell' : 'crosshair', touchAction: 'none',
           }}
           onContextMenu={e => e.preventDefault()}
-          onMouseDown={e => {
+          onPointerDown={e => {
+            if (!e.isPrimary) return
             isPainting.current = true
             if (e.button === 2) paintAt(e, true)
             else paintAt(e)
           }}
-          onMouseMove={e => { if (isPainting.current) paintAt(e, e.buttons === 2) }}
-          onMouseUp={() => { isPainting.current = false }}
-          onMouseLeave={() => { isPainting.current = false }}
+          onPointerMove={e => { if (e.isPrimary && isPainting.current) paintAt(e, e.buttons === 2) }}
+          onPointerUp={() => { isPainting.current = false }}
+          onPointerCancel={() => { isPainting.current = false }}
+          onPointerLeave={() => { isPainting.current = false }}
         />
       </div>
 

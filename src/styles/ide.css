@@ -41,3 +41,51 @@
 .ide-run iframe[hidden] { display: none; }
 .ide-run pre, .ide-code pre { flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; font: 12px/1.5 'Roboto Mono', ui-monospace, monospace; color: var(--text); }
 .ide-run pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── Pantallas pequeñas ─────────────────────────────────────────────────── */
+.ide-play span { margin-left: 6px; }
+.ide-overlay { padding: 16px; }
+.ide-drawer-toggle, .ide-backdrop { display: none; }
+
+/* El juego no cabe al lado del editor: lo tapa hasta que se cierra. */
+@media (max-width: 1100px) {
+  .ide-run { position: absolute; inset: 0; z-index: 25; border-left: 0; }
+}
+
+/* Explorador e inspector pasan a ser cajones que se abren desde la barra (HomePage: NARROW). */
+@media (max-width: 900px) {
+  .ide-topbar { gap: 8px; padding: 0 8px; }
+  .ide-drawer-toggle { display: block; flex-shrink: 0; width: 38px; height: 34px; padding: 0; font-size: 16px; line-height: 1; }
+  .ide-drawer-toggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .ide-logo { padding: 0 !important; white-space: nowrap; }
+  .ide-topbar .btn-pixel, .ide-topbar .btn-ghost { flex-shrink: 0; }
+  .ide-topbar .studio-top-nav { overflow: visible; flex-shrink: 0; }
+  .ide-backdrop { display: block; position: absolute; inset: 0; z-index: 29; background: rgba(52, 71, 103, 0.35); }
+  .studio-explorer:not(.studio-explorer-collapsed),
+  .studio-inspector:not(.studio-inspector-collapsed) { z-index: 30; width: min(300px, 85vw) !important; }
+  .studio-explorer-collapsed, .studio-inspector-collapsed { display: none; }
+  .studio-tree-row { min-height: 40px; }
+  .map-toolbar, .sprite-toolbar { flex-wrap: wrap; }
+}
+
+@media (max-width: 700px) {
+  .ide-logo { display: none; }
+  .ide-play, .ide-logout { padding: 9px 12px !important; }
+  .ide-play span { display: none; }
+  .ide-topbar .studio-top-nav > div > button { padding: 0 6px !important; }
+  /* Editor de sprites en vertical: lienzo y, debajo, las tintas. */
+  .sprite-work-area { flex-direction: column; }
+  .sprite-side-panel { width: auto !important; max-height: 45%; border-left: 0 !important; border-top: 1px solid var(--border); }
+  .sprite-layer-timeline { height: 150px !important; }
+}
+
+/* Móvil apaisado: sin capas, para que quede lienzo. */
+@media (max-height: 500px) {
+  .sprite-layer-timeline { display: none; }
+}
+
+/* En un móvil, del panel lateral lo que importa son las tintas. */
+@media (max-width: 700px), (max-height: 500px) {
+  .sprite-minimap, .sprite-info, .sprite-minimap + div, .sprite-info + div { display: none; }   /* con sus separadores */
+  .sprite-side-panel [title^="Ink "] { width: 34px !important; height: 34px !important; }
+}

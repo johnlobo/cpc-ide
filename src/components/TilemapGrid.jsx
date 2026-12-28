@@ -1,3 +1,4 @@
+import { useTwoFingerPan } from '../services/twoFingerPan'
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { ZOOM_LEVELS } from '../services/constants'
 import { floodFillCells, straightLineCells } from '../services/gridAlgorithms'
@@ -69,6 +70,7 @@ export default function TilemapGrid({
   const [shiftPressed, setShiftPressed] = useState(false)
   const gridRef = useRef(null)
   const mapSurfaceRef = useRef(null)
+  useTwoFingerPan(gridRef)
 
   const connectionDirections = ['north', 'south', 'east', 'west'].filter(d => connections?.[d] != null)
   const hasActiveConnection = activeTool === 'conn' && connectionDirections.length > 0
@@ -83,8 +85,9 @@ export default function TilemapGrid({
   // Release both drag modes on mouse up anywhere
   useEffect(() => {
     const up = event => { isPainting.current = false; isErasing.current = false; paintTileRef.current = null; selectionAnchor.current = null; setShiftPressed(event.shiftKey) }
-    window.addEventListener('mouseup', up)
-    return () => window.removeEventListener('mouseup', up)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
   }, [])
 
   useEffect(() => {
@@ -515,11 +518,11 @@ export default function TilemapGrid({
               border: '1px solid var(--green-dim)',
               boxShadow: '0 0 20px var(--green-glow)',
               cursor: getCursorForTool(),
-              userSelect: 'none',
+              userSelect: 'none', touchAction: 'none',
             }}
             onContextMenu={e => e.preventDefault()}
-            onMouseMove={event => setShiftPressed(event.shiftKey)}
-            onMouseLeave={() => { setHoveredCell(null); setShiftPressed(false) }}
+            onPointerMove={event => setShiftPressed(event.shiftKey)}
+            onPointerLeave={() => { setHoveredCell(null); setShiftPressed(false) }}
           >
             {Array.from({ length: mapW * mapH }).map((_, i) => {
               const col = i % mapW
@@ -541,14 +544,18 @@ export default function TilemapGrid({
                     position: 'relative',
                     overflow: 'hidden',
                   }}
-                  onMouseEnter={(event) => {
+                  onPointerEnter={(event) => {
+                    if (!event.isPrimary) return
                     setShiftPressed(event.shiftKey)
                     setHoveredCell({ col, row })
                     if (selectionAnchor.current && activeTool === 'select') onSelectionChange?.(normalizeMapSelection(selectionAnchor.current, { col, row }))
                     if (isPainting.current) tryPaint(col, row, paintTileRef.current)
                     if (isErasing.current)  tryErase(col, row)
                   }}
-                  onMouseDown={(e) => {
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary) { isPainting.current = false; isErasing.current = false; return }   // segundo dedo: deja de pintar
+                    // El dedo queda capturado por la primera celda y las demás no se enterarían.
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
                     setShiftPressed(e.shiftKey)
                     if (isPasting && e.button === 0 && pasteOrigin) {
                       onPasteCommit?.(pasteOrigin.col, pasteOrigin.row)

@@ -1,3 +1,4 @@
+import { useTwoFingerPan } from '../services/twoFingerPan'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { loadSprite, saveSprite } from '../services/spriteService'
 import { loadFont, stampText, GLYPH_W, GLYPH_H, CHAR_MAP, glyphs } from '../services/fontService'
@@ -330,11 +331,11 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
       erasing.current   = false
       lastCell.current  = null
     }
-    window.addEventListener('mousemove', onGlobalMove)
-    window.addEventListener('mouseup',   onGlobalUp)
+    window.addEventListener('pointermove', onGlobalMove)
+    window.addEventListener('pointerup',   onGlobalUp)
     return () => {
-      window.removeEventListener('mousemove', onGlobalMove)
-      window.removeEventListener('mouseup',   onGlobalUp)
+      window.removeEventListener('pointermove', onGlobalMove)
+      window.removeEventListener('pointerup',   onGlobalUp)
     }
   }, [cellW, cellH, width, height, onSelectionChange])
 
@@ -395,6 +396,9 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
     }
   }, [pixels, width, height, videoMode, palette, cellW, cellH, showGrid, gridCellW, gridCellH, gridColor, gridOpacity, guidesX, guidesY, textOverlay, doubleWidth, blink, onionLayers, shapePreview])
 
+  const handlePointerUpRef = useRef(null)
+  useTwoFingerPan(scrollRef)
+
   const getCellFromEvent = useCallback((e) => {
     const canvas = canvasRef.current
     if (!canvas) return null
@@ -429,8 +433,8 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
     onPaint(cell.x, cell.y, bgInk, false)
   }, [onPaint, selection, bgInk])
 
-  const handleMouseDown = useCallback((e) => {
-    e.preventDefault()
+  const handlePointerDown = useCallback((e) => {
+    if (!e.isPrimary) { handlePointerUpRef.current(); return }   // segundo dedo: deja de pintar
     const focused = document.activeElement
     if (focused instanceof HTMLElement && (focused.matches('input, textarea, select') || focused.isContentEditable)) focused.blur()
     if (layerLocked && (isPasting || !['picker', 'select', 'wand'].includes(activeTool))) return
@@ -517,7 +521,8 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
     }
   }, [getCellFromEvent, getPastePosition, paintCell, eraseCell, activeTool, activeInk, bgInk, isPasting, onPasteCommit, onSelectionChange, onSelectColor, onStrokeStart, onPaintLine, onEraseSelection, onMoveStart, selection, pixels, width, shapeFilled, layerLocked])
 
-  const handleMouseMove = useCallback((e) => {
+  const handlePointerMove = useCallback((e) => {
+    if (!e.isPrimary) return
     setAltPressed(e.altKey)
     const cell = getCellFromEvent(e)
     onCursorPos?.(cell)
@@ -545,7 +550,7 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
     if (cell) paintCell(e, cell)
   }, [getCellFromEvent, getPastePosition, paintCell, eraseCell, activeTool, isPasting, onSelectionChange, onCursorPos])
 
-  const handleMouseUp = useCallback(() => {
+  const handlePointerUp = useCallback(() => {
     selAnchor.current = null
     selectionBase.current = null
     painting.current = false
@@ -564,6 +569,7 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
       setMovePos(null)
     }
   }, [movePos, onMoveCommit, onPaintLine])
+  handlePointerUpRef.current = handlePointerUp
 
   const handleWheel = useCallback((e) => {
     if (!e.altKey) return
@@ -635,12 +641,14 @@ function SpriteCanvas({ pixels, width, height, videoMode, palette, zoom, doubleW
       <div style={{ position: 'relative', display: 'inline-block', overflow: 'hidden' }}>
         <canvas
           ref={canvasRef}
-          style={{ display: 'block', imageRendering: 'pixelated', cursor }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseEnter={e => setAltPressed(e.altKey)}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={() => { if (!selAnchor.current) handleMouseUp(); setPastePos(null); onCursorPos?.(null) }}
+          style={{ display: 'block', imageRendering: 'pixelated', touchAction: 'none', cursor }}
+          onMouseDown={e => e.preventDefault()}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerEnter={e => setAltPressed(e.altKey)}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={() => { if (!selAnchor.current) handlePointerUp(); setPastePos(null); onCursorPos?.(null) }}
           onContextMenu={e => e.preventDefault()}
         />
         {/* Selection overlay */}
@@ -1294,7 +1302,7 @@ function SpriteMinimap({ pixels, width, height, videoMode, palette }) {
   }, [pixels, width, height, videoMode, palette, cellW, cellH])
 
   return (
-    <div>
+    <div className="sprite-minimap">
       <div style={{ fontFamily: "'Press Start 2P', monospace", fontSize: '6px', color: 'var(--text-dim)', letterSpacing: '1px', marginBottom: '8px' }}>
         PREVIEW
       </div>
@@ -3030,7 +3038,7 @@ export default function SpriteEditor({ projectId, spriteId, activeEditor = true,
       </div>
 
       {/* TOP AREA */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+      <div className="sprite-work-area" style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
 
         {/* CANVAS */}
         <SpriteCanvas
@@ -3166,7 +3174,7 @@ export default function SpriteEditor({ projectId, spriteId, activeEditor = true,
           )}
 
           {/* Info */}
-          <div>
+          <div className="sprite-info">
             <div style={{ fontFamily: "'Press Start 2P', monospace", fontSize: '6px', color: 'var(--text-dim)', letterSpacing: '1px', marginBottom: '6px' }}>
               {sprite.name}
             </div>

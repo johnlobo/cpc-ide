@@ -75,6 +75,7 @@ try {
   });
   await until('la celda pintada en el mapa no se guarda', async () => /csv">\s*4,/.test(await readFile(join(assets, 'level.tmx'), 'utf8')));
   await shot('6-mapa-editado');
+  await phone();
   assert.deepEqual(errors, []);
   console.log(`OK: el tile cambiado se ve en el juego (${after.cyan} píxeles cian; antes, 0)`);
 } catch (error) {
@@ -105,6 +106,60 @@ async function play(name) {
   return { cyan: await count(CYAN) };
 }
 
+/** En un móvil: pintar con un dedo en el mapa y en el editor de sprites; con dos, solo se desplaza. */
+async function phone() {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await page.context().storageState(),
+  });
+  const mobile = await context.newPage();
+  mobile.on('pageerror', (error) => errors.push(error.message));
+  const cdp = await context.newCDPSession(mobile);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const drag = async (box, columns, rows, [from, to], row, fingers = 1) => {
+    const at = (x) => [box.x + (x + 0.5) / columns * box.width, box.y + (row + 0.5) / rows * box.height];
+    const points = (x) => [at(x), at(x + 1)].slice(0, fingers);
+    await touch('touchStart', ...points(from));
+    for (let x = from + 1; x <= to; x++) await touch('touchMove', ...points(x));
+    await touch('touchEnd');
+  };
+  const overflow = () => mobile.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  await mobile.goto(app.url);   // abre solo el último proyecto
+  await mobile.getByTitle('Tiles y propiedades').tap();
+  const tiles = await mobile.locator('.studio-inspector img').boundingBox();
+  await mobile.touchscreen.tap(tiles.x + tiles.width * 0.25, tiles.y + tiles.height * 0.75);   // tile 2
+  await mobile.getByTitle('Tiles y propiedades').tap();
+  const cell = await mobile.getByTitle('0,1 · empty', { exact: true }).boundingBox();
+  await drag({ ...cell, width: cell.width * 20 }, 20, 1, [0, 4], 0);
+  await until('no se pinta en el mapa con el dedo', async () => /\n3,3,3,3,3,0,/.test(await readFile(join(assets, 'level.tmx'), 'utf8')));
+  await shot('7-movil-mapa', mobile);
+  assert.ok(await overflow() <= 0, 'el mapa se sale de la pantalla del móvil');
+
+  await mobile.getByTitle('Explorador', { exact: true }).tap();
+  await mobile.locator('.studio-tree-scroll').getByText('sprites', { exact: true }).tap();
+  await mobile.locator('.sprite-editor-instance.active').getByTitle('Ink 9 = CPC').tap();
+  const box = await mobile.locator('.sprite-editor-instance.active canvas').first().boundingBox();
+  await drag(box, 16, 8, [2, 7], 0);
+  await shot('8-movil-sprite', mobile);
+  const olive = async () => {
+    const { width, rgba } = decodePng(await readFile(join(assets, 'sprites.png')));
+    return Array.from({ length: width * 8 }, (_, p) => rgba.subarray(p * 4, p * 4 + 3).join() === '128,128,0' ? p : -1).filter((p) => p >= 0);
+  };
+  await until('no se pinta un sprite con el dedo', async () => (await olive()).join() === '2,3,4,5,6,7');
+  await drag(box, 16, 8, [2, 7], 6, 2);
+  await mobile.waitForTimeout(2500);   // más que el retardo del guardado
+  const painted = (await olive()).filter((p) => p >= 16);
+  assert.ok(painted.length <= 1, `con dos dedos se pinta: ${painted}`);
+  assert.ok(await overflow() <= 0, 'el editor se sale de la pantalla del móvil');
+
+  // La bienvenida no queda debajo del explorador: tap() falla si algo tapa el botón.
+  await mobile.getByRole('button', { name: 'ARCHIVO' }).tap();
+  await mobile.getByRole('button', { name: 'Cerrar proyecto' }).tap();
+  await mobile.getByRole('button', { name: 'Nuevo proyecto', exact: true }).tap({ timeout: 5000 });
+  await mobile.getByLabel('Nombre').waitFor();
+  await context.close();
+}
+
 /** Quita el emulador de en medio: sin GPU acapara la CPU y el editor no responde. */
 function closeGame() { return page.getByTitle('Cerrar panel').click(); }
 
@@ -114,8 +169,8 @@ async function until(message, check) {
   }
 }
 
-async function shot(name) {
-  if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
+async function shot(name, from = page) {
+  if (shots) await from.screenshot({ path: join(shots, `${name}.png`) });
 }
 
 async function startApp() {

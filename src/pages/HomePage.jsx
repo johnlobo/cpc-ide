@@ -22,6 +22,7 @@ import { ZOOM_LEVELS } from '../services/constants'
 import { activeTabAfterClose, reorderSpriteTabs, restoreSpriteTabs } from '../services/spriteTabs'
 import { clearMapSelection, copyMapSelection, moveMapSelection, pasteMapClipboard, transformMapSelection } from '../services/mapSelection'
 
+const NARROW = matchMedia('(max-width: 900px)')   // el explorador y el inspector pasan a ser cajones (ide.css)
 const NONE = []   // Glasnost todavía no tiene entidades, apariciones ni conexiones en los mapas
 
 const DEFAULT_MAP_GRID = { visible: true, cellW: 1, cellH: 1, color: '#ffaa00', opacity: 0.55 }
@@ -297,8 +298,8 @@ export default function HomePage() {
 
   // Paneles
   const [saveStatus, setSaveStatus] = useState(null)
-  const [explorerCollapsed, setExplorerCollapsed] = useState(false)
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(false)
+  const [explorerCollapsed, setExplorerCollapsed] = useState(NARROW.matches)
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(NARROW.matches)
   const [explorerWidth, setExplorerWidth] = useState(() => Math.max(180, Math.min(420, Number(localStorage.getItem('webtile.explorerWidth')) || 244)))
   const [inspectorWidth, setInspectorWidth] = useState(() => Math.max(220, Math.min(480, Number(localStorage.getItem('webtile.inspectorWidth')) || 288)))
   const [inspectorTab, setInspectorTab] = useState('assets')
@@ -340,6 +341,15 @@ export default function HomePage() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [])
+
+  useEffect(() => {
+    const change = () => { setExplorerCollapsed(NARROW.matches); setInspectorCollapsed(NARROW.matches) }
+    NARROW.addEventListener('change', change)
+    return () => NARROW.removeEventListener('change', change)
+  }, [])
+
+  /** En pantallas estrechas, al elegir algo se cierran los cajones. */
+  const closeDrawers = () => { if (NARROW.matches) { setExplorerCollapsed(true); setInspectorCollapsed(true) } }
 
   const startPanelResize = useCallback((event, side) => {
     event.preventDefault()
@@ -494,6 +504,7 @@ export default function HomePage() {
   // ── Vistas: mapa, imagen o código ──────────────────────────────────────────
 
   const handleSelectSprite = async spriteId => {
+    closeDrawers()
     if (!await flush()) return
     setCodeFile(null)
     setOpenSpriteIds(ids => ids.includes(spriteId) ? ids : [...ids, spriteId])
@@ -501,6 +512,7 @@ export default function HomePage() {
   }
 
   const handleSelectMap = async mapId => {
+    closeDrawers()
     if (!await flush()) return
     setCodeFile(null)
     setSelectedSpriteId(null)
@@ -664,6 +676,7 @@ export default function HomePage() {
     setBuilding(true)
     setBuildFailed(false)
     setLog('')
+    closeDrawers()
     if (!showRun) setInspectorCollapsed(true)   // sitio para la pantalla del CPC
     setShowRun(true)
     try {
@@ -734,6 +747,8 @@ export default function HomePage() {
       <div className="tile-bg" />
 
       <header className="studio-topbar ide-topbar">
+        <button className="btn-ghost ide-drawer-toggle" title="Explorador" aria-expanded={!explorerCollapsed}
+          onClick={() => { setInspectorCollapsed(true); setExplorerCollapsed(v => !v) }}>☰</button>
         <span className="studio-logo ide-logo">CPC-IDE</span>
         <span className="studio-version ide-version">v{packageJson.version}</span>
         <TopNav
@@ -742,16 +757,21 @@ export default function HomePage() {
           onExportTmx={handleExportTmx} onExportTileset={handleExportTileset}
         />
         <button className="btn-pixel ide-play" title="Compilar y ejecutar [F9]" disabled={!project || building} onClick={handleRun}>
-          {building ? 'Compilando…' : '▶ Ejecutar'}
+          {building ? '…' : '▶'}<span>{building ? 'Compilando' : 'Ejecutar'}</span>
         </button>
         <div className="ide-status" role="status">
           {status && <span className={['saving', 'saved'].includes(saveStatus) ? '' : 'error'}>{status}</span>}
         </div>
         <span className="studio-account-name ide-user">{user.displayName || user.email}</span>
+        {project && !codeFile && !selectedSpriteId && (
+          <button className="btn-ghost ide-drawer-toggle" title="Tiles y propiedades" aria-expanded={!inspectorCollapsed}
+            onClick={() => { setExplorerCollapsed(true); setInspectorCollapsed(v => !v) }}>▦</button>
+        )}
         <button className="btn-ghost ide-logout" onClick={handleLogout}>Salir</button>
       </header>
 
       <div className="studio-body">
+        {!(explorerCollapsed && inspectorCollapsed) && <div className="ide-backdrop" onClick={closeDrawers} />}
         <StudioExplorer
           collapsed={explorerCollapsed}
           onToggle={() => setExplorerCollapsed(v => !v)}
@@ -761,7 +781,7 @@ export default function HomePage() {
           activeMapId={selectedSpriteId || codeFile ? null : activeMapId}
           selectedSpriteId={codeFile ? null : selectedSpriteId}
           codeFile={codeFile}
-          onSelectMap={handleSelectMap} onSelectSprite={handleSelectSprite} onSelectCode={setCodeFile}
+          onSelectMap={handleSelectMap} onSelectSprite={handleSelectSprite} onSelectCode={file => { closeDrawers(); setCodeFile(file) }}
         />
 
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
