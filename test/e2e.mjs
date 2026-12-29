@@ -76,6 +76,7 @@ try {
   });
   await until('la celda pintada en el mapa no se guarda', async () => /csv">\s*4,/.test(await readFile(join(assets, 'level.tmx'), 'utf8')));
   await shot('6-mapa-editado');
+  await code();
   await phone();
   assert.deepEqual(errors, []);
   console.log(`OK: el tile cambiado se ve en el juego (${after.cyan} píxeles cian; antes, 0)`);
@@ -120,6 +121,44 @@ async function installable() {
   await cdp.detach();
 }
 
+/** Romper el código, ir del error a su línea, arreglarlo restaurando, y restaurar también el mapa. */
+async function code() {
+  const main = join(projects.dir, 'mijuego/main.s');
+  const [original, broken] = [await readFile(main, 'utf8'), '    ldd a, #5'];
+  await page.locator('.studio-tree-scroll').getByText('main.s', { exact: true }).click();
+  const area = page.getByRole('textbox', { name: 'main.s' });
+  await area.fill(original.replace(/\n/, `\n${broken}\n`));
+  await page.getByTitle('Compilar y ejecutar [F9]').click();   // sin esperar al guardado: ▶ lo vuelca
+  await page.locator('.ide-errors').getByRole('button', { name: 'main.s:2' }).click({ timeout: 90_000 });
+  assert.equal(await area.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd)), broken);
+  await shot('7-error');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Tab');
+  assert.ok((await area.inputValue()).includes(`\n    ${broken}\n`));
+  await closeGame();
+
+  await restore('main.s');
+  assert.equal(await readFile(main, 'utf8'), original);
+  await until('el editor no muestra el código restaurado', async () => await area.inputValue() === original);
+
+  await page.locator('.studio-tree-scroll').getByText('level', { exact: true }).click();
+  await page.getByTitle(/^0,0 · (?!empty)/).waitFor();
+  await restore('level.tmx');
+  await page.getByTitle('0,0 · empty', { exact: true }).waitFor();
+  await restore('tiles.png');
+  const fixed = await play('8-juego-restaurado');
+  assert.equal(fixed.cyan, 0, 'el tile restaurado sigue cambiado en el juego');
+  await closeGame();
+}
+
+async function restore(name) {
+  await page.getByRole('button', { name: 'ARCHIVO' }).click();
+  await page.getByRole('button', { name: `Restaurar «${name}» original…` }).click();
+  const done = page.waitForResponse((res) => res.url().endsWith('/restore'));
+  await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
+  assert.equal((await done).status(), 200);
+}
+
 /** En un móvil: pintar con un dedo en el mapa y en el editor de sprites; con dos, solo se desplaza. */
 async function phone() {
   const context = await browser.newContext({
@@ -146,7 +185,7 @@ async function phone() {
   const cell = await mobile.getByTitle('0,1 · empty', { exact: true }).boundingBox();
   await drag({ ...cell, width: cell.width * 20 }, 20, 1, [0, 4], 0);
   await until('no se pinta en el mapa con el dedo', async () => /\n3,3,3,3,3,0,/.test(await readFile(join(assets, 'level.tmx'), 'utf8')));
-  await shot('7-movil-mapa', mobile);
+  await shot('9-movil-mapa', mobile);
   assert.ok(await overflow() <= 0, 'el mapa se sale de la pantalla del móvil');
 
   await mobile.getByTitle('Explorador', { exact: true }).tap();
@@ -154,7 +193,7 @@ async function phone() {
   await mobile.locator('.sprite-editor-instance.active').getByTitle('Ink 9 = CPC').tap();
   const box = await mobile.locator('.sprite-editor-instance.active canvas').first().boundingBox();
   await drag(box, 16, 8, [2, 7], 0);
-  await shot('8-movil-sprite', mobile);
+  await shot('10-movil-sprite', mobile);
   const olive = async () => {
     const { width, rgba } = decodePng(await readFile(join(assets, 'sprites.png')));
     return Array.from({ length: width * 8 }, (_, p) => rgba.subarray(p * 4, p * 4 + 3).join() === '128,128,0' ? p : -1).filter((p) => p >= 0);

@@ -1,8 +1,11 @@
-// Proyectos Glasnost en disco. El IDE solo escribe los PNG y TMX que declara assets/assets.json.
+// Proyectos Glasnost en disco. El IDE solo escribe los PNG y TMX que declara assets/assets.json
+// y el código que edita el usuario; nunca lo que genera `glasnost config`.
 import { readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
-import { join, posix, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
+import { GENERATED } from '../src/services/codeFiles.js';
 import { CPC_COLORS } from '../src/services/mapImageImport.js';
 import { HttpError } from './errors.js';
+import { originalFile } from './glasnost.js';
 import { decodePng, encodePng, readSize } from './png.js';
 import { readLayer, writeLayer } from './tmx.js';
 
@@ -74,6 +77,13 @@ export function createProjects(root) {
     return nested.flat();
   }
 
+  async function codePath(folder, file, write = false) {
+    await manifest(folder);
+    if (!(await codeFiles(folder)).includes(file)) throw new HttpError(404, 'El fichero no existe');
+    if (write && GENERATED.test(file)) throw new HttpError(403, 'Este fichero lo genera glasnost y no se puede editar');
+    return join(await realpath(dirOf(folder)), file);
+  }
+
   return {
     dirOf, list, manifest,
 
@@ -120,8 +130,8 @@ export function createProjects(root) {
     async readMap(folder, source) {
       const { entry, text } = await map(folder, source);
       const layer = readLayer(text, entry.layer);
-      const { image: relative, ...tileset } = layer.tileset;
-      return { ...layer, tileset: { ...tileset, source: posix.join(posix.dirname(source), relative) } };
+      const { image: picture, ...tileset } = layer.tileset;
+      return { ...layer, tileset: { ...tileset, source: posix.join(posix.dirname(source), picture) } };
     },
 
     async writeMap(folder, source, cells) {
@@ -133,10 +143,26 @@ export function createProjects(root) {
       if (next !== text) await save(file, next);
     },
 
-    async readCode(folder, file) {
-      await manifest(folder);
-      if (!(await codeFiles(folder)).includes(file)) throw new HttpError(404, 'El fichero no existe');
-      return readFile(join(dirOf(folder), file), 'utf8');
+    readCode: async (folder, file) => readFile(await codePath(folder, file), 'utf8'),
+
+    async writeCode(folder, file, text) {
+      const path = await codePath(folder, file, true);
+      if (typeof text !== 'string') throw new HttpError(400, 'Falta el texto');
+      const old = await readFile(path);
+      if (!old.equals(Buffer.from(old.toString('utf8')))) throw new HttpError(422, `${file} no está en UTF-8: al guardarlo se estropearía`);
+      await save(path, text);
+    },
+
+    /** Vuelve a dejar un fichero como estaba al crear el proyecto. */
+    async restore(folder, kind, file) {
+      const path = kind === 'code' ? await codePath(folder, file, true)
+        : kind === 'map' ? (await map(folder, file)).file
+        : kind === 'image' ? (await image(folder, file)).file : null;
+      if (!path) throw new HttpError(400, 'Tipo de fichero no válido');
+      const dir = await realpath(dirOf(folder));
+      const data = await originalFile(dir, relative(dir, path));
+      if (!data) throw new HttpError(404, 'El proyecto no conserva el original de este fichero');
+      await save(path, data);
     },
   };
 }

@@ -37,7 +37,7 @@ COPY --from=bluepixel /opt/bluepixel/web /opt/bluepixel
 WORKDIR /app
 COPY package.json ./
 COPY server ./server
-COPY src/services/mapImageImport.js ./src/services/
+COPY src/services/mapImageImport.js src/services/codeFiles.js ./src/services/
 COPY --from=web /app/dist ./dist
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 GLASNOST_ROOT=/opt/glasnost BLUEPIXEL_WEB=/opt/bluepixel
 USER 1000:1000
