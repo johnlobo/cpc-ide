@@ -1,5 +1,5 @@
-// Ejecuta el CLI de GlasnostFWK, de uno en uno. Es el único sitio que lanza procesos.
-import { spawn } from 'node:child_process';
+// Ejecuta el CLI de GlasnostFWK, de uno en uno, y lee el git de los proyectos. Es el único sitio que lanza procesos.
+import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
@@ -29,4 +29,14 @@ export function glasnost(root, args, onText) {
   }));
   queue = run;
   return run;
+}
+
+/** Contenido de un fichero en el primer commit del proyecto (el de `glasnost new`), o null si no está. */
+export async function originalFile(dir, path) {
+  const git = (...args) => new Promise((resolve) => {
+    execFile('git', [`--git-dir=${join(dir, '.git')}`, ...args], { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout) => resolve(error ? null : stdout));
+  });
+  const first = (await git('rev-list', '--max-parents=0', 'HEAD'))?.toString().trim().split('\n').at(-1);
+  return first ? git('show', `${first}:${path}`) : null;
 }

@@ -39,8 +39,15 @@
 .ide-run header button:disabled { opacity: 0.4; cursor: default; }
 .ide-run iframe { flex: 1; width: 100%; border: 0; background: #000; }
 .ide-run iframe[hidden] { display: none; }
-.ide-run pre, .ide-code pre { flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; font: 12px/1.5 'Roboto Mono', ui-monospace, monospace; color: var(--text); }
+.ide-run pre { flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; font: 12px/1.5 'Roboto Mono', ui-monospace, monospace; color: var(--text); }
 .ide-run pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ide-errors { flex-shrink: 0; max-height: 40%; margin: 0; padding: 10px 12px; overflow: auto; list-style: none; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.7; color: var(--red); }
+.ide-errors button { padding: 0; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ide-code > p { padding: 12px; }
+.ide-code-body { flex: 1; min-height: 0; display: flex; font: 13px/20px 'Roboto Mono', ui-monospace, monospace; }
+.ide-code-body pre, .ide-code-body textarea { margin: 0; padding: 12px; font: inherit; }
+.ide-code-body pre { flex-shrink: 0; padding-bottom: 40px; overflow: hidden; text-align: right; color: var(--text-dim); border-right: 1px solid var(--border); user-select: none; }
+.ide-code-body textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); white-space: pre; overflow: auto; }
 
 /* ── Pantallas pequeñas ─────────────────────────────────────────────────── */
 .ide-play span { margin-left: 6px; }
@@ -65,6 +72,7 @@
   .studio-inspector:not(.studio-inspector-collapsed) { z-index: 30; width: min(300px, 85vw) !important; }
   .studio-explorer-collapsed, .studio-inspector-collapsed { display: none; }
   .studio-tree-row { min-height: 40px; }
+  .ide-code-body { font-size: 16px; line-height: 24px; }   /* con menos, iOS amplía la página al escribir */
   .map-toolbar, .sprite-toolbar { flex-wrap: wrap; }
 }
 

@@ -1,8 +1,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { createApp } from '../server/app.js';
 import { BLUEPIXEL_WEB, GLASNOST_ROOT, close, fakeLoboBase, listen, tempProjects, tokenOf } from './entorno.js';
 
@@ -63,7 +65,7 @@ test('sin sesión válida, ninguna ruta de la API responde', async () => {
   const routes = [
     ['GET', 'projects'], ['POST', 'projects', {}], ['GET', 'projects/juego'], ['PUT', 'projects/juego/config', {}], ['POST', 'projects/juego/build'],
     ['GET', `projects/juego/${TILES}`], ['PUT', `projects/juego/${TILES}`, {}], ['GET', `projects/juego/${LEVEL}`], ['PUT', `projects/juego/${LEVEL}`, {}],
-    ['GET', 'projects/juego/code?file=main.s'], ['GET', 'otra'],
+    ['GET', 'projects/juego/code?file=main.s'], ['PUT', 'projects/juego/code?file=main.s', {}], ['POST', 'projects/juego/restore', {}], ['GET', 'otra'],
   ];
   for (const [method, route, body] of routes) {
     assert.equal(await status(method, route, body, null), 401, `${method} ${route} sin sesión`);
@@ -144,6 +146,42 @@ test('un tile cambiado llega al juego compilado, y solo ese', async () => {
   assert.equal(result.command, 'run"JUEGO');
   assert.equal(await status('PUT', `projects/juego/${TILES}`, { pixels: [0] }), 400);
   assert.equal(await status('PUT', `projects/juego/${TILES}`, { pixels: image.pixels.map(() => 16) }), 400);
+});
+
+test('el código propio se edita; lo generado y lo de fuera, no', async () => {
+  const main = 'projects/juego/code?file=main.s';
+  const { text } = await get(main);
+  assert.deepEqual(await changed(() => call('PUT', main, { text: `; ñ\n${text}` })), ['main.s']);
+  assert.equal(await readFile(path('main.s'), 'utf8'), `; ñ\n${text}`);
+  assert.equal(await status('PUT', main, {}), 400);
+  assert.deepEqual(await changed(async () => {
+    for (const file of ['generated/project.inc', 'glasnost.project.json', 'glasnost.manifest.json']) {
+      assert.equal(await status('PUT', `projects/juego/code?file=${file}`, { text: 'x' }), 403, file);
+    }
+    for (const file of ['.git/config', '../juego/main.s', 'nuevo.s', 'assets/assets.json']) {
+      assert.equal(await status('PUT', `projects/juego/code?file=${file}`, { text: 'x' }), 404, file);
+    }
+    assert.equal(await status('PUT', main, { text: 'x' }, 'berto'), 403);
+  }), []);
+  await writeFile(path('README.md'), Buffer.from([0x61, 0xf1, 0x0a]));   // «añ» en Latin-1
+  assert.equal(await status('PUT', 'projects/juego/code?file=README.md', { text: 'x' }), 422);
+});
+
+test('restaurar devuelve cada fichero a como estaba al crear el proyecto, sin tocar los demás', async () => {
+  const restore = (kind, file, user) => status('POST', 'projects/juego/restore', { kind, file }, user);
+  const git = async (file) => (await promisify(execFile)('git', ['-C', path(), 'show', `HEAD:${file}`], { encoding: 'buffer' })).stdout;
+  for (const [kind, file, onDisk] of [
+    ['code', 'main.s', 'main.s'], ['map', 'src/level.tmx', 'assets/src/level.tmx'], ['image', 'src/tiles.png', 'assets/src/tiles.png'],
+  ]) {
+    assert.deepEqual(await changed(async () => assert.equal(await restore(kind, file), 200)), [onDisk]);
+    assert.deepEqual(await readFile(path(onDisk)), await git(onDisk));
+  }
+  assert.equal(await restore('code', 'generated/project.inc'), 403);
+  assert.equal(await restore('code', '../juego/main.s'), 404);
+  assert.equal(await restore('otro', 'main.s'), 400);
+  assert.equal(await restore('code', 'main.s', 'berto'), 403);
+  await cp(path(), join(projects.dir, 'singit'), { recursive: true, filter: (from) => !from.endsWith('/.git') });
+  assert.equal(await status('POST', 'projects/singit/restore', { kind: 'code', file: 'main.s' }), 404);
 });
 
 test('un enlace hacia fuera del proyecto no se sigue', async () => {

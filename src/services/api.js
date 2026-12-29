@@ -58,6 +58,7 @@ async function request(method, path, body) {
 
 export const get = async path => (await request('GET', path)).json()
 export const put = async (path, body) => (await request('PUT', path, body)).json()
+export const post = async (path, body) => (await request('POST', path, body)).json()
 
 /** Órdenes de `glasnost`: pasa la salida a `onLog` según llega y devuelve el resultado final. */
 export async function run(path, body, onLog) {

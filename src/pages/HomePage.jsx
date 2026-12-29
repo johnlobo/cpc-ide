@@ -14,15 +14,17 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import PixelHeading from '../components/PixelHeading'
 import StudioExplorer from '../components/StudioExplorer'
 import packageJson from '../../package.json'
-import { PAGE, configureProject, loadMap, loadProject, loadTileset, mapSummaries, saveMap, saveTileset } from '../services/projectService'
+import { PAGE, configureProject, loadMap, loadProject, loadTileset, mapSummaries, restoreOriginal, saveMap, saveTileset } from '../services/projectService'
 import { spriteSummaries } from '../services/spriteService'
 import { loadPreferences, run, savePreferences } from '../services/api'
 import { flushSaves, hasPendingSaves, scheduleSave } from '../services/pendingSaves'
+import { GENERATED } from '../services/codeFiles'
 import { ZOOM_LEVELS } from '../services/constants'
 import { activeTabAfterClose, reorderSpriteTabs, restoreSpriteTabs } from '../services/spriteTabs'
 import { clearMapSelection, copyMapSelection, moveMapSelection, pasteMapClipboard, transformMapSelection } from '../services/mapSelection'
 
 const NARROW = matchMedia('(max-width: 900px)')   // el explorador y el inspector pasan a ser cajones (ide.css)
+const RUN_COVERS = matchMedia('(max-width: 1100px)')   // el panel del juego tapa el editor (ide.css)
 const NONE = []   // Glasnost todavía no tiene entidades, apariciones ni conexiones en los mapas
 
 const DEFAULT_MAP_GRID = { visible: true, cellW: 1, cellH: 1, color: '#ffaa00', opacity: 0.55 }
@@ -144,7 +146,7 @@ function NavSep() {
   return <div style={{ height: '1px', background: 'var(--border)', margin: '3px 0' }} />
 }
 
-function TopNav({ project, hasMap, onNew, onLoad, onClose, onExportTmx, onExportTileset }) {
+function TopNav({ project, hasMap, restorable, onRestore, onNew, onLoad, onClose, onExportTmx, onExportTileset }) {
   const [menu, setMenu] = useState(null)
   const ref = useRef(null)
 
@@ -162,6 +164,10 @@ function TopNav({ project, hasMap, onNew, onLoad, onClose, onExportTmx, onExport
       <NavDropdown label="ARCHIVO" open={menu === 'file'} onToggle={() => toggle('file')}>
         <NavItem label="Nuevo proyecto…" icon="✦" onClick={pick(onNew)} />
         <NavItem label="Abrir proyecto…" icon="▤" onClick={pick(onLoad)} />
+        {restorable.length > 0 && <NavSep />}
+        {restorable.map(item => (
+          <NavItem key={item.kind} label={`Restaurar «${item.name}» original…`} icon="↺" onClick={pick(() => onRestore(item))} />
+        ))}
         <NavSep />
         <NavItem label="Cerrar proyecto" icon="✕" disabled={!project} onClick={pick(onClose)} />
       </NavDropdown>
@@ -273,6 +279,8 @@ export default function HomePage() {
   const maps = project ? mapSummaries(project) : NONE
   const sprites = project ? spriteSummaries(project) : NONE
   const [codeFile, setCodeFile] = useState(null)
+  const [codeTarget, setCodeTarget] = useState(null)   // { line } al venir de un error
+  const [codeVersion, setCodeVersion] = useState(0)
 
   // Mapa activo
   const [activeMapId, setActiveMapId] = useState(null)
@@ -381,6 +389,11 @@ export default function HomePage() {
 
   const showAlert = useCallback((message, title) => new Promise(resolve => {
     setDialog({ title, message, resolve: () => { setDialog(null); resolve() } })
+  }), [])
+
+  const askConfirm = useCallback(options => new Promise(resolve => {
+    const answer = value => () => { setDialog(null); resolve(value) }
+    setDialog({ ...options, resolve: answer(true), cancel: answer(false) })
   }), [])
 
   /** Programa un guardado mostrando su estado en la barra superior. */
@@ -520,6 +533,41 @@ export default function HomePage() {
     try { await activateMap(projectId, mapId) } catch (error) { await showAlert(error.message, 'NO SE HA PODIDO ABRIR') }
   }
 
+  const handleSelectCode = async (file, line) => {
+    closeDrawers()
+    if (!await flush()) return
+    setCodeTarget(line ? { line } : null)
+    setCodeFile(file)
+  }
+  const handleCloseCode = async () => { if (await flush()) setCodeFile(null) }
+
+  // ── Volver al original ─────────────────────────────────────────────────────
+
+  const nameOf = source => source?.split('/').pop()
+  const restorable = !project ? NONE
+    : codeFile ? (GENERATED.test(codeFile) ? NONE : [{ kind: 'code', file: codeFile, name: codeFile }])
+    : selectedSpriteId ? [{ kind: 'image', file: selectedSpriteId, name: nameOf(selectedSpriteId) }]
+    : activeMapId ? [{ kind: 'map', file: activeMapId, name: nameOf(activeMapId) }, { kind: 'image', file: tileset.source, name: nameOf(tileset.source) }]
+    : NONE
+
+  const handleRestore = async ({ kind, file, name }) => {
+    const accepted = await askConfirm({
+      title: 'RESTAURAR ORIGINAL', danger: true, confirmLabel: 'Restaurar', cancelLabel: 'Cancelar',
+      message: `«${name}» volverá a estar como al crear el proyecto. Se pierden tus cambios en este fichero; los demás no se tocan.`,
+    })
+    if (!accepted || !await flush()) return
+    try {
+      await restoreOriginal(projectId, kind, file)
+      if (kind === 'code') { setCodeTarget(null); setCodeVersion(version => version + 1) }
+      if (kind === 'map') await activateMap(projectId, file)
+      if (kind === 'image') {
+        setSpriteVersions(versions => ({ ...versions, [file]: (versions[file] ?? 0) + 1 }))
+        if (file === tileset?.source) setTileset(await loadTileset(projectId, file))
+      }
+      setSaveStatus('saved')
+    } catch (error) { await showAlert(error.message, 'NO SE HA PODIDO RESTAURAR') }
+  }
+
   // El tileset también se puede editar como imagen: al volver al mapa se lee de nuevo.
   const tilesetSource = tileset?.source
   useEffect(() => {
@@ -623,7 +671,7 @@ export default function HomePage() {
   useEffect(() => {
     const handler = (e) => {
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return
-      if (selectedSpriteId) return
+      if (selectedSpriteId || codeFile) return   // el mapa no está a la vista
       const ctrl = e.ctrlKey || e.metaKey
       if (ctrl && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); if (mapConfig) { setActiveTool('select'); setMapSelection({ x: 0, y: 0, w: mapConfig.mapW, h: mapConfig.mapH }) }; return }
       if (ctrl && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); handleMapCopy(); return }
@@ -658,7 +706,7 @@ export default function HomePage() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [handleUndo, handleRedo, selectedTile, backgroundTile, selectedSpriteId, mapConfig, mapSelection, isMapPasting, handleMapCopy, handleMapCut, handleBeginMapPaste, handleMapDeleteSelection])
+  }, [handleUndo, handleRedo, selectedTile, backgroundTile, selectedSpriteId, codeFile, mapConfig, mapSelection, isMapPasting, handleMapCopy, handleMapCut, handleBeginMapPaste, handleMapDeleteSelection])
 
   const handleEditTile = canvas => {
     const next = { ...tileset, canvas, url: canvas.toDataURL() }
@@ -753,6 +801,7 @@ export default function HomePage() {
         <span className="studio-version ide-version">v{packageJson.version}</span>
         <TopNav
           project={project} hasMap={!!mapConfig}
+          restorable={restorable} onRestore={handleRestore}
           onNew={() => setNewProject({})} onLoad={() => setShowLoadModal(true)} onClose={handleCloseProject}
           onExportTmx={handleExportTmx} onExportTileset={handleExportTileset}
         />
@@ -781,7 +830,7 @@ export default function HomePage() {
           activeMapId={selectedSpriteId || codeFile ? null : activeMapId}
           selectedSpriteId={codeFile ? null : selectedSpriteId}
           codeFile={codeFile}
-          onSelectMap={handleSelectMap} onSelectSprite={handleSelectSprite} onSelectCode={file => { closeDrawers(); setCodeFile(file) }}
+          onSelectMap={handleSelectMap} onSelectSprite={handleSelectSprite} onSelectCode={file => handleSelectCode(file)}
         />
 
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -794,7 +843,7 @@ export default function HomePage() {
               </div>
             </Welcome>
           )}
-          {codeFile && <CodeView projectId={projectId} file={codeFile} onClose={() => setCodeFile(null)} />}
+          {codeFile && <CodeView key={`${codeFile}:${codeVersion}`} projectId={projectId} file={codeFile} target={codeTarget} onSave={save} onClose={handleCloseCode} />}
           {project && !codeFile && selectedSpriteId && (
             <SpriteTabs
               sprites={sprites}
@@ -899,7 +948,9 @@ export default function HomePage() {
           />
         )}
 
-        {showRun && <RunPanel game={game} log={log} busy={building} failed={buildFailed} onClose={() => { setShowRun(false); setGame(null) }} />}
+        {showRun && <RunPanel game={game} log={log} busy={building} failed={buildFailed} files={project?.code ?? NONE}
+          onOpenCode={(file, line) => { if (RUN_COVERS.matches) setShowRun(false); handleSelectCode(file, line) }}
+          onClose={() => { setShowRun(false); setGame(null) }} />}
       </div>
 
       {newProject && <NewProjectModal {...newProject} onConfirm={handleCreateProject} onCancel={() => setNewProject(null)} />}
@@ -911,7 +962,7 @@ export default function HomePage() {
           onCancel={() => setShowMapGridSettings(false)}
         />
       )}
-      {dialog && <ConfirmDialog title={dialog.title} message={dialog.message} onConfirm={dialog.resolve} />}
+      {dialog && <ConfirmDialog {...dialog} onConfirm={dialog.resolve} onCancel={dialog.cancel} />}
     </div>
   )
 }

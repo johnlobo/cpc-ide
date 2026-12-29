@@ -2,7 +2,7 @@
 // con el nombre de la carpeta como id de proyecto y la ruta en assets/ como id de mapa.
 import { decodeTiles } from './tileCodec'
 import { CPC_COLORS, quantizeToPalette } from './mapImageImport'
-import { get, put } from './api'
+import { get, post, put } from './api'
 
 export const PAGE = { id: 'base', label: 'Mapas', roomIds: [] }   // Glasnost no tiene páginas
 
@@ -13,6 +13,9 @@ export const listProjects = async () => (await get('projects')).map(p => ({ id: 
 export const loadProject = project => get(`projects/${project}`)
 export const configureProject = (project, changes) => put(`projects/${project}/config`, changes)
 export const loadCode = async (project, file) => (await get(at(project, 'code', file))).text
+export const saveCode = (project, file, text) => put(at(project, 'code', file), { text })
+/** Devuelve un fichero (`kind`: map, image o code) a como estaba al crear el proyecto. */
+export const restoreOriginal = (project, kind, file) => post(`projects/${project}/restore`, { kind, file })
 
 export const mapSummaries = project => project.maps.map(m => ({
   id: m.source, name: label(m.source), tileW: m.tileW, tileH: m.tileH, mapW: m.width, mapH: m.height, pageId: PAGE.id,

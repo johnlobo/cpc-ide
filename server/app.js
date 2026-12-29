@@ -90,6 +90,12 @@ export function createApp({ pbUrl, projectsDir, glasnostRoot, bluepixelDir, webD
       case 'GET map': return json(res, await projects.readMap(folder, file));
       case 'PUT map': await projects.writeMap(folder, file, (await readBody(req)).cells); return json(res, { ok: true });
       case 'GET code': return json(res, { text: await projects.readCode(folder, file) });
+      case 'PUT code': await projects.writeCode(folder, file, (await readBody(req)).text); return json(res, { ok: true });
+      case 'POST restore': {
+        const body = await readBody(req);
+        await projects.restore(folder, body.kind, body.file);
+        return json(res, { ok: true });
+      }
       default: throw new HttpError(404, 'No existe');
     }
   }

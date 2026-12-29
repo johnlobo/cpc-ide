@@ -12,7 +12,9 @@ la consola: crear un proyecto, editar tiles, sprites y mapa, y pulsar ▶ para c
 - `test/`: pruebas del servidor y `e2e.mjs`, el recorrido completo en un navegador.
 
 El IDE solo escribe los PNG y TMX declarados en `assets/assets.json`; título y memoria los cambia
-`glasnost config`, que solo toca sus ficheros generados. El código escrito a mano se muestra, no se modifica.
+`glasnost config`, que solo toca sus ficheros generados. El código escrito a mano solo cambia
+cuando lo editas tú; lo generado se ve pero no se edita. «ARCHIVO → Restaurar original» devuelve un fichero
+a como estaba al crear el proyecto (el primer commit de `glasnost new`).
 
 ## Desarrollo
 
