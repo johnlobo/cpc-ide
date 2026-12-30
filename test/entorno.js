@@ -49,6 +49,10 @@ export async function fakeLoboBase() {
       const folder = /^folder='(\w+)'$/.exec(url.searchParams.get('filter'))?.[1];
       return send(200, { page: 1, items: rows.filter((row) => row.owner === user?.id && (!folder || row.folder === folder)) });
     }
+    if (req.method === 'DELETE') {
+      const at = rows.findIndex((row) => row.id === id && row.owner === user?.id);
+      return at < 0 ? send(404, {}) : (rows.splice(at, 1), res.writeHead(204).end());
+    }
     if (req.method === 'PATCH') return send(200, Object.assign(rows.find((row) => row.id === id), body));
     if (body.owner !== user?.id || rows.some((row) => (table === 'projects' ? row.folder === body.folder : row.owner === body.owner))) return send(400, {});
     rows.push({ id: randomUUID(), ...body });

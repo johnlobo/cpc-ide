@@ -19,6 +19,10 @@
 .ide-list { display: flex; flex-direction: column; gap: 8px; }
 .ide-list button { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left; background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--text); font: inherit; }
 .ide-list button:hover, .ide-list button:focus-visible { border-color: var(--accent); }
+.ide-list-row { display: flex; gap: 8px; }
+.ide-list-row > button:first-child { flex: 1; min-width: 0; }
+.ide-list .ide-delete { justify-content: center; font-size: 12px; color: var(--red); }
+.ide-list .ide-delete:hover, .ide-list .ide-delete:focus-visible { border-color: var(--red); }
 .ide-list span { font-size: 12px; color: var(--text-dim); }
 
 .ide-properties { display: flex; flex-direction: column; gap: 10px; padding: 16px; font-size: 13px; }

@@ -65,7 +65,7 @@ test('sin sesión válida, ninguna ruta de la API responde', async () => {
   const routes = [
     ['GET', 'projects'], ['POST', 'projects', {}], ['GET', 'projects/juego'], ['PUT', 'projects/juego/config', {}], ['POST', 'projects/juego/build'],
     ['GET', `projects/juego/${TILES}`], ['PUT', `projects/juego/${TILES}`, {}], ['GET', `projects/juego/${LEVEL}`], ['PUT', `projects/juego/${LEVEL}`, {}],
-    ['GET', 'projects/juego/code?file=main.s'], ['PUT', 'projects/juego/code?file=main.s', {}], ['POST', 'projects/juego/restore', {}], ['GET', 'otra'],
+    ['GET', 'projects/juego/code?file=main.s'], ['PUT', 'projects/juego/code?file=main.s', {}], ['POST', 'projects/juego/restore', {}], ['DELETE', 'projects/juego'], ['GET', 'otra'],
   ];
   for (const [method, route, body] of routes) {
     assert.equal(await status(method, route, body, null), 401, `${method} ${route} sin sesión`);
@@ -182,6 +182,22 @@ test('restaurar devuelve cada fichero a como estaba al crear el proyecto, sin to
   assert.equal(await restore('code', 'main.s', 'berto'), 403);
   await cp(path(), join(projects.dir, 'singit'), { recursive: true, filter: (from) => !from.endsWith('/.git') });
   assert.equal(await status('POST', 'projects/singit/restore', { kind: 'code', file: 'main.s' }), 404);
+});
+
+test('solo su dueño borra un proyecto; el nombre queda libre y los demás no se tocan', async () => {
+  const names = async () => (await readdir(projects.dir)).sort();
+  const make = () => stream('POST', 'projects', { folder: 'sobra', title: 'SOBRA', template: 'minimal' });
+  const old = await names();
+  assert.equal((await make()).code, 0);
+  assert.equal(await status('DELETE', 'projects/sobra', null, 'berto'), 403);
+  await cp(path(), join(projects.dir, 'sindueno'), { recursive: true });
+  assert.equal(await status('DELETE', 'projects/sindueno'), 403);
+  assert.equal(await status('DELETE', 'projects/..%2fjuego'), 404);
+  assert.deepEqual(await names(), [...old, 'sindueno', 'sobra'].sort());
+  assert.equal(await status('DELETE', 'projects/sobra'), 200);
+  assert.deepEqual(await names(), [...old, 'sindueno'].sort());
+  assert.equal(await status('DELETE', 'projects/sobra'), 404);
+  assert.equal((await make()).code, 0);
 });
 
 test('un enlace hacia fuera del proyecto no se sigue', async () => {

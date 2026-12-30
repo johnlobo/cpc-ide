@@ -79,6 +79,12 @@ export function createApp({ pbUrl, projectsDir, glasnostRoot, bluepixelDir, webD
     const folder = url.pathname.split('/')[3] ?? '';
     if (!url.pathname.startsWith('/api/projects/') || !FOLDER.test(folder)) throw new HttpError(404, 'No existe');
     await projects.manifest(folder);
+    if (route === 'DELETE') {   // sin `claim`: no se borra un proyecto que no era de nadie
+      if (!(await lobobase.myFolders(token)).has(folder)) throw new HttpError(403, 'Este proyecto no es tuyo');
+      await projects.remove(folder);
+      await lobobase.release(user, token, folder);
+      return json(res, { ok: true });
+    }
     await lobobase.claim(user, token, folder);
     const file = url.searchParams.get('file') ?? '';
     switch (route) {

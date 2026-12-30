@@ -29,12 +29,12 @@ export default function ConfirmDialog({ title, message, confirmLabel = 'OK', can
             className="btn-pixel"
             onClick={onConfirm}
             style={{ flex: 1, ...(danger ? { background: 'var(--red)', borderColor: 'var(--red)' } : {}) }}
-            autoFocus
+            autoFocus={!danger}
           >
             {confirmLabel}
           </button>
           {!isAlert && (
-            <button className="btn-ghost" onClick={onCancel} style={{ flex: 1 }}>{cancelLabel}</button>
+            <button className="btn-ghost" autoFocus={danger} onClick={onCancel} style={{ flex: 1 }}>{cancelLabel}</button>
           )}
         </div>
       </div>
