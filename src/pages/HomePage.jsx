@@ -14,7 +14,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import PixelHeading from '../components/PixelHeading'
 import StudioExplorer from '../components/StudioExplorer'
 import packageJson from '../../package.json'
-import { PAGE, configureProject, loadMap, loadProject, loadTileset, mapSummaries, restoreOriginal, saveMap, saveTileset } from '../services/projectService'
+import { PAGE, configureProject, deleteProject, loadMap, loadProject, loadTileset, mapSummaries, restoreOriginal, saveMap, saveTileset } from '../services/projectService'
 import { spriteSummaries } from '../services/spriteService'
 import { loadPreferences, run, savePreferences } from '../services/api'
 import { flushSaves, hasPendingSaves, scheduleSave } from '../services/pendingSaves'
@@ -163,7 +163,7 @@ function TopNav({ project, hasMap, restorable, onRestore, onNew, onLoad, onClose
     <div ref={ref} className="studio-top-nav" style={{ display: 'flex', alignItems: 'stretch', height: '100%' }}>
       <NavDropdown label="ARCHIVO" open={menu === 'file'} onToggle={() => toggle('file')}>
         <NavItem label="Nuevo proyecto…" icon="✦" onClick={pick(onNew)} />
-        <NavItem label="Abrir proyecto…" icon="▤" onClick={pick(onLoad)} />
+        <NavItem label="Abrir o borrar proyecto…" icon="▤" onClick={pick(onLoad)} />
         {restorable.length > 0 && <NavSep />}
         {restorable.map(item => (
           <NavItem key={item.kind} label={`Restaurar «${item.name}» original…`} icon="↺" onClick={pick(() => onRestore(item))} />
@@ -511,6 +511,22 @@ export default function HomePage() {
   }
 
   const handleCloseProject = async () => { if (await flush()) await showProject(null) }
+  const handleDeleteProject = async ({ id, name }) => {
+    if (building) { await showAlert('Espera a que termine la compilación.', 'NO SE PUEDE BORRAR'); return false }
+    const accepted = await askConfirm({
+      title: 'BORRAR PROYECTO', danger: true, confirmLabel: 'Borrar', cancelLabel: 'Cancelar',
+      message: `Se borrará «${name}» (${id}) con su código, sprites y mapas. No se puede deshacer.`,
+    })
+    if (!accepted) return false
+    try {
+      if (id === projectId) {
+        if (!await flush()) return false
+        await showProject(null)
+      }
+      await deleteProject(id)
+      return true
+    } catch (error) { await showAlert(error.message, 'NO SE HA PODIDO BORRAR'); return false }
+  }
   const handleLogout = async () => { if (await flush()) logout() }
   const handleConfigure = async changes => setProject(await configureProject(projectId, changes))
 
@@ -954,7 +970,7 @@ export default function HomePage() {
       </div>
 
       {newProject && <NewProjectModal {...newProject} onConfirm={handleCreateProject} onCancel={() => setNewProject(null)} />}
-      {showLoadModal && <LoadProjectModal onLoad={openProject} onCancel={() => setShowLoadModal(false)} />}
+      {showLoadModal && <LoadProjectModal onLoad={openProject} onDelete={handleDeleteProject} onCancel={() => setShowLoadModal(false)} />}
       {showMapGridSettings && (
         <MapGridSettingsModal
           settings={mapGridSettings}

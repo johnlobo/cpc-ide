@@ -2,7 +2,7 @@
 // y ver el cambio en el juego. Con E2E_IMAGE se prueba esa imagen Docker en vez del código local.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmod, mkdir, readFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -78,6 +78,7 @@ try {
   await shot('6-mapa-editado');
   await code();
   await phone();
+  await remove();
   assert.deepEqual(errors, []);
   console.log(`OK: el tile cambiado se ve en el juego (${after.cyan} píxeles cian; antes, 0)`);
 } catch (error) {
@@ -150,6 +151,24 @@ async function code() {
   const fixed = await play('8-juego-restaurado');
   assert.equal(fixed.cyan, 0, 'el tile restaurado sigue cambiado en el juego');
   await closeGame();
+}
+
+/** Borrar el proyecto que está abierto: cancelar no hace nada; confirmar lo quita y vuelve a la portada. */
+async function remove() {
+  const folders = async () => (await readdir(projects.dir)).join();
+  await page.getByRole('button', { name: 'ARCHIVO' }).click();
+  await page.getByRole('button', { name: 'Abrir o borrar proyecto…' }).click();
+  const button = page.getByRole('button', { name: 'Borrar mijuego' });
+  await button.click();
+  await shot('11-borrar');
+  await page.getByRole('button', { name: 'Cancelar' }).last().click();
+  assert.equal(await folders(), 'mijuego');
+  await button.click();
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await page.getByText('Todavía no hay proyectos.').waitFor();
+  assert.equal(await folders(), '');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Nuevo proyecto', exact: true }).waitFor();
 }
 
 /** Rellenar con el primer tile y pintar encima; un relleno por error se deshace de una vez. */

@@ -61,5 +61,14 @@ export function createLoboBase(url) {
       }
       owned.add(key);
     },
+
+    /** Olvida de quién era un proyecto borrado: el nombre queda libre. */
+    async release(owner, token, folder) {
+      const mine = await records(`?perPage=1&filter=${encodeURIComponent(`folder='${folder}'`)}`, token);
+      const [item] = mine.ok ? (await mine.json()).items : [];
+      const deleted = item && await records(`/${item.id}`, token, { method: 'DELETE' });
+      if (!deleted?.ok) throw new HttpError(503, 'El proyecto se ha borrado, pero su nombre sigue reservado a tu cuenta');
+      owned.delete(`${owner}:${folder}`);
+    },
   };
 }

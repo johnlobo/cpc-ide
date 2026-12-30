@@ -1,6 +1,7 @@
 // Proyectos Glasnost en disco. El IDE solo escribe los PNG y TMX que declara assets/assets.json
 // y el código que edita el usuario; nunca lo que genera `glasnost config`.
-import { readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join, posix, relative, sep } from 'node:path';
 import { GENERATED } from '../src/services/codeFiles.js';
 import { CPC_COLORS } from '../src/services/mapImageImport.js';
@@ -86,6 +87,13 @@ export function createProjects(root) {
 
   return {
     dirOf, list, manifest,
+
+    /** Primero se aparta: si algo falla a medias, no queda un proyecto incompleto a la vista. */
+    async remove(folder) {
+      const trash = join(root, `.borrado-${randomUUID()}`);
+      await rename(dirOf(folder), trash);
+      await rm(trash, { recursive: true, force: true });
+    },
 
     async open(folder) {
       const [target, project, config] = await Promise.all([
