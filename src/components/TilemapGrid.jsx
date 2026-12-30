@@ -194,8 +194,8 @@ export default function TilemapGrid({
       }
       onPaintCell(col, row, null)
     } else if (activeTool === 'fill' && paintTile && tileset) {
+      if (mapTiles[row][col]?.idx === paintTile.idx) return   // ya está relleno: no gasta un paso de deshacer
       const cells = floodFillCells(mapTiles, col, row, mapW, mapH)
-      if (cells.length === 1 && mapTiles[row][col]?.idx === paintTile.idx) return
       onFillCells(cells, paintTile)
     } else if (activeTool === 'stamp' && paintTile && tileset) {
       onPaintCell(col, row, paintTile)
@@ -574,7 +574,7 @@ export default function TilemapGrid({
                           return
                         }
                         paintTileRef.current = backgroundTile
-                        isPainting.current = true
+                        isPainting.current = activeTool !== 'fill'
                         tryPaint(col, row, backgroundTile)
                         if (activeTool === 'stamp') setStampAnchor({ col, row })
                       } else {
@@ -595,7 +595,7 @@ export default function TilemapGrid({
                       return
                     }
                     paintTileRef.current = selectedTile
-                    isPainting.current = true
+                    isPainting.current = activeTool !== 'fill'   // se rellena por clic, no al arrastrar
                     tryPaint(col, row, selectedTile)
                     if (activeTool === 'stamp' && selectedTile && tileset) setStampAnchor({ col, row })
                   }}

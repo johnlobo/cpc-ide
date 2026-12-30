@@ -143,12 +143,40 @@ async function code() {
 
   await page.locator('.studio-tree-scroll').getByText('level', { exact: true }).click();
   await page.getByTitle(/^0,0 · (?!empty)/).waitFor();
+  await fillAndPaint();
   await restore('level.tmx');
   await page.getByTitle('0,0 · empty', { exact: true }).waitFor();
   await restore('tiles.png');
   const fixed = await play('8-juego-restaurado');
   assert.equal(fixed.cyan, 0, 'el tile restaurado sigue cambiado en el juego');
   await closeGame();
+}
+
+/** Rellenar con el primer tile y pintar encima; un relleno por error se deshace de una vez. */
+async function fillAndPaint() {
+  await page.getByTitle('Abrir inspector').click();
+  const tiles = await page.locator('.studio-inspector img').boundingBox();
+  const pick = (x, y) => page.mouse.click(tiles.x + tiles.width * x, tiles.y + tiles.height * y);
+  const drag = async (from, to) => {
+    const [a, b] = await Promise.all([from, to].map((col) => page.getByTitle(new RegExp(`^${col},1 · `)).boundingBox()));
+    await page.mouse.move(a.x + 9, a.y + 6);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 9, b.y + 6, { steps: 12 });
+    await page.mouse.up();
+  };
+  const row = (tile) => page.locator(`[title^="1"][title$=",1 · tile ${tile}"]`);   // columnas 1 y 10 a 19
+  await pick(0.25, 0.25);
+  await page.keyboard.press('f');
+  await drag(1, 5);
+  assert.equal(await row(0).count(), 11);
+  await pick(0.75, 0.75);
+  await drag(1, 5);   // con el relleno aún activo, cambia todo el fondo
+  assert.equal(await row(3).count(), 11);
+  await page.keyboard.press('Control+z');
+  assert.equal(await row(0).count(), 11, 'deshacer no quita el relleno');
+  await page.keyboard.press('s');
+  await drag(1, 5);
+  await until('no se guarda lo pintado sobre el primer tile', async () => /\n1,4,4,4,4,4,1,1,/.test(await readFile(join(assets, 'level.tmx'), 'utf8')));
 }
 
 async function restore(name) {

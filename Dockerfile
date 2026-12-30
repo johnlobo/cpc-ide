@@ -4,7 +4,7 @@
 FROM ubuntu:24.04 AS glasnost
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bison build-essential ca-certificates flex git libboost-dev python3 zlib1g-dev
-ARG GLASNOST_REV=5846e81b8f09e0f00b27ddc5152b2926a7d25e71
+ARG GLASNOST_REV=cf90a8697b98a5e082f7598e2309217a8a124504
 WORKDIR /opt/glasnost
 RUN git init -q . && git fetch -q --depth=1 https://github.com/johnlobo/GlasnostFWK.git $GLASNOST_REV \
  && git checkout -q FETCH_HEAD && rm -rf .git \
@@ -15,7 +15,7 @@ RUN git init -q . && git fetch -q --depth=1 https://github.com/johnlobo/Glasnost
 
 # 2) Emulador BluePixel (web ya compilada, con sus ROMs)
 FROM glasnost AS bluepixel
-ARG BLUEPIXEL_REV=f59a8564db124ff9f0864b17138b9f5d87f7e2b0
+ARG BLUEPIXEL_REV=e7afe4960e6b3cf30b3979b2a887caec6a4f9b7d
 WORKDIR /opt/bluepixel
 RUN git init -q . && git fetch -q --depth=1 https://github.com/johnlobo/BluePixel.git $BLUEPIXEL_REV \
  && git checkout -q FETCH_HEAD
